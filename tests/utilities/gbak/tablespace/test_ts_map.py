@@ -15,7 +15,6 @@ DESCRIPTION:
 NOTES:
     [2026.11.19] Zuev, [2026.11.30] pzotov
     The test was moved from 'tests/functional/restore/test_gbak_ts_map.py'
-    Further renamed from 'tests/utilites/gbak/tablespace/test_ts_map.py'
 
     See also 'test_gbak_ts_switches_services_api.py'. BOTH tests must be preserved
     because they check different mechanisms (CLI vs Services API/SPB).

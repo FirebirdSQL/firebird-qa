@@ -1,13 +1,12 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_restore_with_ts_switch
+ID:          utilites.gbak.tablespace.test_ts_only_filename
 TITLE:       Test restore of a database with tablespaces with gbak -ts option
 DESCRIPTION: Basic test with valid options
 NOTES:
     [2026.11.19] Zuev, [2026.11.30] pzotov
     The test was moved from 'tests/functional/restore/test_gbak_ts.py'
-    Further renamed from 'tests/utilites/gbak/tablespace/test_ts.py'
 
     This test is partially duplicated by control #1 in 'test_gbak_ts_file_already_exists.py'
     and scenario #1 in 'test_gbak_ts_switches_services_api.py' - but has more checks.
