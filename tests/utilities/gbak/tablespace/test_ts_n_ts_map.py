@@ -1,7 +1,7 @@
 #coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_ts_n_ts_map
+ID:          utilities.gbak.tablespace.test_ts_n_ts_map
 TITLE:       Test restore of a database with tablespaces with gbak -ts and -ts_map options together
 DESCRIPTION: Basic test with valid options
 NOTES:

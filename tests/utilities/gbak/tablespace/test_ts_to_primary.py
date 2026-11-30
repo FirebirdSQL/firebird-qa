@@ -1,7 +1,7 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.ts_to_primary
+ID:          utilities.gbak.tablespace.ts_to_primary
 TITLE:       Test the moving of TS contents to the primary database at the restore
 DESCRIPTION: 
     Creates 3 tables and 3 indexes in three different user-defined tablespaces.

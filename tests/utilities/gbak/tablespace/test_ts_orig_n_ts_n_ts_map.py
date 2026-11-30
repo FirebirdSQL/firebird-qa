@@ -1,7 +1,7 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_ts_orig_n_ts_map_n_ts
+ID:          utilities.gbak.tablespace.test_ts_orig_n_ts_map_n_ts
 TITLE:       Test restore of a database with tablespaces with gbak options -ts_orig, -ts and -ts_map together
 DESCRIPTION:
     Create 4 tablespaces.

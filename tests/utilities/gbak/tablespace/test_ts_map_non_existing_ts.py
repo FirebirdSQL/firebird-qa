@@ -1,7 +1,7 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.ts_map_non_existing_ts
+ID:          utilities.gbak.tablespace.ts_map_non_existing_ts
 TITLE:       Test restore of a database with tablespaces with gbak -ts_map option
 DESCRIPTION: 
     Not all specifying tablespaces exist.

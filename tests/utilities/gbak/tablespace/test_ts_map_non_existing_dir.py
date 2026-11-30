@@ -1,7 +1,7 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_ts_map_non_existing_dir
+ID:          utilities.gbak.tablespace.test_ts_map_non_existing_dir
 TITLE:       Restoring tablespace into non-existing directory
 DESCRIPTION: 
     Init db:

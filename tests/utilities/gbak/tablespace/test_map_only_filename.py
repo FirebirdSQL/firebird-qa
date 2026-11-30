@@ -1,7 +1,7 @@
 #coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_map_only_filename
+ID:          utilities.gbak.tablespace.test_map_only_filename
 TITLE:       Test restore of a database with tablespaces with gbak -ts_map option with only file name
 DESCRIPTION: Expect a ts file is created in the db directory
 NOTES:

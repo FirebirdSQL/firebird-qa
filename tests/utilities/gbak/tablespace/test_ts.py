@@ -1,7 +1,7 @@
 # coding:utf-8
 
 """
-ID:          utilites.gbak.tablespace.test_ts_only_filename
+ID:          utilities.gbak.tablespace.test_ts_only_filename
 TITLE:       Test restore of a database with tablespaces with gbak -ts option
 DESCRIPTION: Basic test with valid options
 NOTES:
