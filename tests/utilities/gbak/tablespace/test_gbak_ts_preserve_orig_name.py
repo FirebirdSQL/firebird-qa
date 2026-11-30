@@ -42,9 +42,11 @@ NOTES:
     and T2_B, i.e. data was silently put into PRIMARY tablespace.
     Checked on 6.0.0.2504-b4659fc: all values are 'TS1'.
     [2026.11.30] pzotov
-    This test *partially* covers test 'utilities/gbak/tablespace/test_ts_orig.py' in Redbase QA
-    hierarhy (AI: "it covers the core regression, but not the full breadth of test_ts_orig.py").
-    Currently BOTH tests must be performed.
+    * This test *fully* covers test 'gbak\tablespace\test_without_mapping.py' in Redbase QA thus
+      the latter was not included in the Firebird QA.
+    * This test *partially* covers test 'utilities/gbak/tablespace/test_ts_orig.py' in Redbase QA
+      (AI: "it covers the core regression, but not the full breadth of test_ts_orig.py").
+      Currently BOTH these tests must be performed.
     Checked on 6.0.0.2524-d7d8bf9.
 """
 
