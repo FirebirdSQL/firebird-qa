@@ -22,7 +22,7 @@ NOTES:
     Subclause 6.9 <set function specification>, Syntax Rule 1 (PDF page 238)":
         "If <aggregate function> specifies a <general set function>,
         then the <value expression> simply contained in the <general set function>
-        shall not contain a <set function specification> or a <query expression>."
+        shall not contain a <set function specification> or a <query expression>"
     Checked on 4.0.8.3352-d9835fd; 3.0.15.33893-e57e23e
 """
 
