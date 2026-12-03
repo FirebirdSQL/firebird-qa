@@ -1,6 +1,6 @@
 #coding:utf-8
 """
-ID:          functional.metacache.test_3dc55fb
+ID:          functional.metacache.test_3dc55fb5
 ISSUE:       https://github.com/FirebirdSQL/firebird/commit/3dc55fb5ddf5ec7eb97a9830a2087b4a27881118
 TITLE:       Fixed #9296: pthread_mutex_lock error fetching from a prepared SELECT after concurrent DROP TABLE commits
 DESCRIPTION:
@@ -34,8 +34,6 @@ NOTES:
        Bugged outcome was verified on 6.0.0.2469-d613289 (Classic, port 3639), 4/4 runs: test FAILED, deterministic diff shows
        "Error reading data from the connection." instead of expected clean error;
        firebird.log got "Access violation" entry per run.
-       The fix itself is mode-independent (src/jrd/exe.cpp, activate_request()), so the same clean error is expected on fixed
-       Classic/SC builds.
     3. WHY CHILD PROCESS: once the retained statement has raised the error (or the server crashed), fbclient holds INVALID
        resultset/statement interfaces. Subsequent closing of such handles (in current pytest process) may cause access
        violation in the client library and/or hang when the server process died (Classic). That was observed when in-process
