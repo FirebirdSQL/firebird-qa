@@ -1,5 +1,4 @@
 #coding:utf-8
-
 """
 ID:          functional.tabloid.test_61585836
 ISSUE:       https://github.com/FirebirdSQL/firebird/commit/615858368f17b400d43e2a5c0eddda5516f25dc0
