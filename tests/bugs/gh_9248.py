@@ -1,6 +1,6 @@
 #coding:utf-8
 """
-ID:          issue-9248-uncommitted-ddl-new-attachment
+ID:          issue-9248
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9248
 TITLE:       Newly opened attachment must see only committed DDL (uncommitted DDL held by another attachment)
 DESCRIPTION:
