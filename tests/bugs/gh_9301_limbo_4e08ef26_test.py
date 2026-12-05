@@ -42,7 +42,7 @@ NOTES:
         * 6.0.0.2483-8ecd851 -- FAILED: second read returned [(1, 990), (2, 1010)] (SNAPSHOT transaction saw the later commit);
         * 6.0.0.2488-4e08ef2 ("Merge pull request #9303 ...") -- PASSED: both reads return [(1, 1000), (2, 1000)].
     [05.12.2026] pzotov
-    Checked on 6.0.0.2542-5d98ffc.
+    Checked on 6.0.0.2542-5d98ffc; 5.0.5.2002; 4.0.8.3352.
 """
 
 import pytest
