@@ -62,6 +62,7 @@ test_script = """
 
 #-----------------------------------------------------------
 
+@pytest.mark.ai
 @pytest.mark.version('>=6.0')
 def test_1(act: Action, capsys):
 
