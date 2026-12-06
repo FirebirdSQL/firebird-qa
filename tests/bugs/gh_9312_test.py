@@ -41,7 +41,7 @@ NOTES:
     3. Reproducer is taken "as is" from the issue (reporter: Karner-HostWare).    
 
     Confirmed crash on 6.0.0.2496-f0accd6
-    Checked on 6.0.0.2500-30783bf; 6.0.0.2548-36fcb9c.
+    Checked on 6.0.0.2500-30783bf; 6.0.0.2548-36fcb9c; 5.0.5.2013-4256126
 """
 
 import sys
@@ -115,7 +115,7 @@ con.close()
 os._exit(0)
 '''
 
-@pytest.mark.version('>=6.0')
+@pytest.mark.version('>=5.0.5')
 @pytest.mark.ai
 def test_1(act: Action, tmp_child_py: Path, tmp_child_log: Path, capsys):
 
