@@ -20,8 +20,8 @@ DESCRIPTION:
     Scenario (executed in a child Python process so a server crash on unfixed builds cannot poison pytest's fbclient
     handles):
     - Case 1 (no DDL triggers): compile and execute raw BLR `blr_set_generator` (64-bit literal `1234567890123`) against
-      sequence `GEN_RAW_BLR` via `iAttachment.compile_request()` + `iRequest.start()`. Verify no crash and
-      `GEN_ID(gen_raw_blr, 0) = 1234567890123`.
+      sequence `GEN_RAW_BLR` via `iAttachment.compile_request()` + `iRequest.start()`.
+      Verify no crash and `GEN_ID(gen_raw_blr, 0) = 1234567890123`.
     - Case 2 (with `BEFORE ALTER SEQUENCE` and `AFTER ALTER SEQUENCE` DDL triggers): create DDL triggers logging
       `EVENT_TYPE`, `OBJECT_TYPE`, `OBJECT_NAME`, and `SQL_TEXT` from `RDB$GET_CONTEXT('DDL_TRIGGER', ...)` into an audit
       table; execute raw BLR `blr_set_generator` with both `blr_int64` (`9876543210`) and `blr_long` (`42`). Verify no
