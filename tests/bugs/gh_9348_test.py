@@ -29,7 +29,7 @@ DESCRIPTION:
       in an autonomous transaction and waits until 'LOCK_HELD' appears. A second connection observes 'SCAN_STARTED',
       executes an uncommitted INSERT into T_MAIN (acquiring a write lock on the relation), and commits 'LOCK_HELD' via a
       helper connection. fn_sync() resumes, fast_load() builds the full B-tree, and lockWrites() times out with
-      "object ... is in use". After both connections clean up, online validation and gfix -v -full must report zero
+      "object ... is in use". After both connections clean up, online validation and `gfix -v -full` must report zero
       errors and zero warnings (no corrupt non-existent index and no orphan pages).
     - Case 2 (lock timeout at beginPrepare, before scan):
       A second connection holds an uncommitted INSERT on T_MAIN before CREATE INDEX ... CONCURRENTLY starts with
