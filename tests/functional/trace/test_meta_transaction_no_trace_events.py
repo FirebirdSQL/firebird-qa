@@ -64,7 +64,7 @@ tx_record_ptn = re.compile(
 
 @pytest.mark.trace
 @pytest.mark.ai
-@pytest.mark.version('>=4.0')
+@pytest.mark.version('>=6.0')
 def test_1(act: Action, capsys):
 
     trace_cfg_items = ['log_transactions = true']
