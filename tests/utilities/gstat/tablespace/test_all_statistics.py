@@ -35,9 +35,11 @@ expected_stdout = """
     Tablespaces:
     TS1 (2)
     Full path: test1.dat
+    Total pages: 3, allocated pages: 3
     Tablespace is empty
     TS2 (3)
     Full path: test2.dat
+    Total pages: 19, allocated pages: 4
     Indices:
     "PUBLIC"."IDX_TEST" ("PUBLIC"."TEST")
     Analyzing database pages ...
