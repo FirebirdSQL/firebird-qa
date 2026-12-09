@@ -32,8 +32,24 @@ NOTES:
     (see src/firebird/qa/plugin.py), so interpretation of '+'/'-' markers matches other tests.
 
     Test duration: ~4...7 seconds.
+
+    Expected output contains embedded markers ('-- BLOCK #N'), they are added before each block in order to ease searching of the
+    appropriate fragment in this source code. These markers are removed during cleansing of expected text (see substitutions), so they
+    do not affect comparison and do not appear in the test log / failure report. Block numbering is ONE-BASED, and numbers in the failure
+    report ('FAILED block #N') match these markers, so failed block always can be found in this source.
+    ::: NB ::: ordinal-based comparison assumes that the number of blocks which are generated for each checked function does not depend on
+    used environment. Previously this assumption was violated for normalize_decfloat and quantize: when expected_stdout_5x /
+    expected_stdout_6x were generated, result column of these decfloat functions was reported by firebird-driver as None (unmapped type),
+    which matched no check of result column type, so both functions were silently SKIPPED and expected texts had no their blocks at all.
+    On other machines firebird-driver maps decfloat columns to numeric types, so these functions generated 6 blocks each, and this shifted
+    all subsequent blocks. Observed 09.12.2026 on 5.0.5.2013-linux: first mismatch was reported at block #381 whereas its actual content
+    was normalize_decfloat and expected one was totalorder; 12 excessive blocks made ALL blocks from #381 until the end to be reported as
+    failed. Currently None and decimal.Decimal are treated as NUMERIC types, and result columns of any OTHER unknown type cause test
+    failure instead of silent skip; expected texts were regenerated and now they contain blocks for normalize_decfloat and quantize too:
+    795 blocks for 5.x, 819 blocks for 6.x.
 """
 import datetime
+import decimal
 import re
 import pytest
 from difflib import ndiff
@@ -54,6 +70,7 @@ substitutions = \
       ,('record length(:)?\\s+\\d+', 'record length: L')
       ,('"PUBLIC".', '')
       ,('"', '')
+      ,('-- BLOCK #\\d+', '')
     ]
 act = python_act('db', substitutions = substitutions)
 
@@ -277,6 +294,7 @@ def test_1(act: Action):
     DELIM_STR = '=' * 50
 
     expected_stdout_5x = f"""
+        -- BLOCK #1
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -299,6 +317,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #2
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -321,6 +340,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #3
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -343,6 +363,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #4
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -365,6 +386,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #5
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -387,6 +409,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #6
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -409,6 +432,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #7
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -431,6 +455,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #8
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -449,6 +474,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #9
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -467,6 +493,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #10
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -489,6 +516,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #11
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -511,6 +539,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #12
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -533,6 +562,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #13
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -555,6 +585,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #14
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -577,6 +608,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #15
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -599,6 +631,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #16
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -621,6 +654,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #17
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -643,6 +677,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #18
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -665,6 +700,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #19
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -687,6 +723,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #20
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -709,6 +746,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #21
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -731,6 +769,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #22
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -753,6 +792,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #23
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -775,6 +815,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #24
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -797,6 +838,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #25
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -819,6 +861,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #26
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -841,6 +884,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #27
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -863,6 +907,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #28
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -885,6 +930,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #29
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -907,6 +953,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #30
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -929,6 +976,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #31
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -951,6 +999,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #32
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -973,6 +1022,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #33
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -995,6 +1045,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #34
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1017,6 +1068,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #35
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1039,6 +1091,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #36
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1061,6 +1114,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #37
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1083,6 +1137,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #38
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1105,6 +1160,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #39
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1127,6 +1183,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #40
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1149,6 +1206,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #41
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1171,6 +1229,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #42
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1193,6 +1252,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #43
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1215,6 +1275,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #44
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1237,6 +1298,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #45
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1259,6 +1321,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #46
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1281,6 +1344,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #47
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1303,6 +1367,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #48
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1325,6 +1390,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #49
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1347,6 +1413,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #50
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1369,6 +1436,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #51
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1391,6 +1459,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #52
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1413,6 +1482,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #53
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1435,6 +1505,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #54
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1457,6 +1528,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #55
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1479,6 +1551,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #56
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1501,6 +1574,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #57
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1523,6 +1597,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #58
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1545,6 +1620,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #59
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1567,6 +1643,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #60
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1589,6 +1666,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #61
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1611,6 +1689,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #62
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1633,6 +1712,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #63
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1655,6 +1735,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #64
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1677,6 +1758,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #65
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1699,6 +1781,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #66
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1721,6 +1804,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #67
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1743,6 +1827,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #68
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1765,6 +1850,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #69
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1787,6 +1873,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #70
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1809,6 +1896,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #71
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1831,6 +1919,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #72
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1853,6 +1942,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #73
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1875,6 +1965,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #74
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1897,6 +1988,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #75
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1919,6 +2011,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #76
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1941,6 +2034,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #77
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1963,6 +2057,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #78
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -1985,6 +2080,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #79
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2007,6 +2103,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #80
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2029,6 +2126,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #81
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2051,6 +2149,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #82
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2073,6 +2172,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #83
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2095,6 +2195,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #84
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2117,6 +2218,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #85
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2139,6 +2241,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #86
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2161,6 +2264,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #87
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2183,6 +2287,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #88
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2205,6 +2310,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #89
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2227,6 +2333,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #90
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2249,6 +2356,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #91
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2271,6 +2379,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #92
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2293,6 +2402,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #93
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2315,6 +2425,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #94
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2337,6 +2448,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #95
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2359,6 +2471,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #96
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2381,6 +2494,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #97
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2403,6 +2517,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #98
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2425,6 +2540,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #99
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2447,6 +2563,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #100
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2469,6 +2586,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #101
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2491,6 +2609,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #102
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2513,6 +2632,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #103
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2535,6 +2655,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #104
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2557,6 +2678,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #105
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2579,6 +2701,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #106
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2601,6 +2724,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #107
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2623,6 +2747,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #108
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2645,6 +2770,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #109
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2667,6 +2793,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #110
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2689,6 +2816,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #111
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2711,6 +2839,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #112
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2733,6 +2862,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #113
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2755,6 +2885,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #114
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2777,6 +2908,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #115
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2799,6 +2931,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #116
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2821,6 +2954,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #117
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2843,6 +2977,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #118
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2865,6 +3000,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #119
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2887,6 +3023,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #120
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2909,6 +3046,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #121
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2931,6 +3069,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #122
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2953,6 +3092,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #123
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2975,6 +3115,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #124
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -2997,6 +3138,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #125
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3019,6 +3161,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #126
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3041,6 +3184,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #127
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3063,6 +3207,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #128
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3085,6 +3230,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #129
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3107,6 +3253,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #130
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3129,6 +3276,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #131
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3151,6 +3299,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #132
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3173,6 +3322,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #133
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3195,6 +3345,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #134
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3217,6 +3368,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #135
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3239,6 +3391,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #136
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3261,6 +3414,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #137
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3283,6 +3437,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #138
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3305,6 +3460,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #139
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3327,6 +3483,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #140
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3349,6 +3506,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #141
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3371,6 +3529,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #142
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3393,6 +3552,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #143
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3411,6 +3571,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #144
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3429,6 +3590,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #145
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3451,6 +3613,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #146
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3473,6 +3636,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #147
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3495,6 +3659,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #148
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3517,6 +3682,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #149
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3539,6 +3705,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #150
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3561,6 +3728,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #151
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3583,6 +3751,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #152
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3605,6 +3774,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #153
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3627,6 +3797,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #154
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3649,6 +3820,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #155
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3671,6 +3843,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #156
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3693,6 +3866,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #157
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3715,6 +3889,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #158
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3733,6 +3908,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #159
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3751,6 +3927,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #160
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3773,6 +3950,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #161
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3795,6 +3973,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #162
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3817,6 +3996,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #163
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3839,6 +4019,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #164
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3861,6 +4042,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #165
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3883,6 +4065,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #166
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3905,6 +4088,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #167
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3923,6 +4107,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #168
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3941,6 +4126,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #169
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3963,6 +4149,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #170
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -3985,6 +4172,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #171
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4007,6 +4195,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #172
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4029,6 +4218,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #173
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4051,6 +4241,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #174
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4073,6 +4264,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #175
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4095,6 +4287,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #176
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4117,6 +4310,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #177
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4139,6 +4333,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #178
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4161,6 +4356,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #179
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4183,6 +4379,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #180
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4205,6 +4402,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #181
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4227,6 +4425,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #182
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4249,6 +4448,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #183
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4271,6 +4471,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #184
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4293,6 +4494,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #185
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4315,6 +4517,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #186
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4337,6 +4540,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #187
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4359,6 +4563,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #188
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4381,6 +4586,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #189
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4403,6 +4609,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #190
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4425,6 +4632,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #191
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4447,6 +4655,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #192
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4469,6 +4678,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #193
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4491,6 +4701,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #194
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4509,6 +4720,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #195
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4527,6 +4739,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #196
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4549,6 +4762,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #197
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4571,6 +4785,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #198
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4593,6 +4808,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #199
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4615,6 +4831,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #200
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4637,6 +4854,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #201
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4659,6 +4877,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #202
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4681,6 +4900,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #203
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4699,6 +4919,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #204
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4717,6 +4938,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #205
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4739,6 +4961,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #206
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4761,6 +4984,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #207
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4783,6 +5007,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #208
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4805,6 +5030,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #209
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4827,6 +5053,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #210
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4849,6 +5076,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #211
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4871,6 +5099,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #212
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4889,6 +5118,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #213
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4907,6 +5137,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #214
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4929,6 +5160,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #215
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4951,6 +5183,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #216
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4973,6 +5206,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #217
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -4995,6 +5229,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #218
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5017,6 +5252,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #219
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5039,6 +5275,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #220
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5061,6 +5298,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #221
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5079,6 +5317,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #222
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5097,6 +5336,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #223
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5119,6 +5359,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #224
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5141,6 +5382,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #225
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5163,6 +5405,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #226
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5185,6 +5428,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #227
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5207,6 +5451,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #228
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5229,6 +5474,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #229
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5251,6 +5497,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #230
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5269,6 +5516,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #231
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5287,6 +5535,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #232
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5309,6 +5558,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #233
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5331,6 +5581,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #234
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5353,6 +5604,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #235
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5375,6 +5627,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #236
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5397,6 +5650,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #237
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5419,6 +5673,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #238
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5441,6 +5696,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #239
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5463,6 +5719,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #240
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5485,6 +5742,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #241
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5507,6 +5765,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #242
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5529,6 +5788,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #243
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5551,6 +5811,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #244
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5573,6 +5834,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #245
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5591,6 +5853,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #246
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5609,6 +5872,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #247
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5631,6 +5895,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #248
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5653,6 +5918,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #249
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5675,6 +5941,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #250
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5697,6 +5964,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #251
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5719,6 +5987,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #252
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5741,6 +6010,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #253
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5763,6 +6033,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #254
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5785,6 +6056,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #255
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5807,6 +6079,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #256
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5829,6 +6102,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #257
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5851,6 +6125,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #258
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5873,6 +6148,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #259
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5895,6 +6171,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #260
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5913,6 +6190,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #261
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5931,6 +6209,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #262
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5953,6 +6232,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #263
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5975,6 +6255,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #264
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -5997,6 +6278,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #265
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6019,6 +6301,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #266
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6041,6 +6324,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #267
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6063,6 +6347,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #268
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6085,6 +6370,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #269
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6103,6 +6389,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #270
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6121,6 +6408,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #271
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6143,6 +6431,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #272
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6165,6 +6454,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #273
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6187,6 +6477,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #274
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6209,6 +6500,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #275
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6231,6 +6523,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #276
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6253,6 +6546,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #277
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6275,6 +6569,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #278
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6293,6 +6588,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #279
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6311,6 +6607,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #280
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6333,6 +6630,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #281
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6355,6 +6653,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #282
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6377,6 +6676,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #283
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6399,6 +6699,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #284
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6421,6 +6722,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #285
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6443,6 +6745,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #286
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6465,6 +6768,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #287
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6483,6 +6787,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #288
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6501,6 +6806,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #289
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6523,6 +6829,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #290
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6545,6 +6852,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #291
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6567,6 +6875,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #292
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6589,6 +6898,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #293
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6611,6 +6921,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #294
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6633,6 +6944,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #295
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6655,6 +6967,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #296
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6673,6 +6986,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #297
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6691,6 +7005,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #298
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6713,6 +7028,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #299
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6735,6 +7051,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #300
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6757,6 +7074,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #301
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6779,6 +7097,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #302
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6801,6 +7120,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #303
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6823,6 +7143,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #304
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6845,6 +7166,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #305
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6863,6 +7185,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #306
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6881,6 +7204,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #307
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6903,6 +7227,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #308
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6925,6 +7250,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #309
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6947,6 +7273,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #310
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6969,6 +7296,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #311
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -6991,6 +7319,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #312
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7013,6 +7342,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #313
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7035,6 +7365,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #314
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7053,6 +7384,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #315
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7071,6 +7403,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #316
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7093,6 +7426,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #317
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7115,6 +7449,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #318
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7137,6 +7472,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #319
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7159,6 +7495,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #320
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7181,6 +7518,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #321
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7203,6 +7541,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #322
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7225,6 +7564,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #323
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7247,6 +7587,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #324
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7269,6 +7610,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #325
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7291,6 +7633,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #326
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7313,6 +7656,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #327
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7335,6 +7679,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #328
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7357,6 +7702,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #329
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7375,6 +7721,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #330
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7393,6 +7740,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #331
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7415,6 +7763,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #332
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7437,6 +7786,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #333
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7459,6 +7809,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #334
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7481,6 +7832,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #335
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7503,6 +7855,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #336
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7525,6 +7878,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #337
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7547,6 +7901,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #338
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7565,6 +7920,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #339
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7583,6 +7939,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #340
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7605,6 +7962,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #341
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7627,6 +7985,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #342
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7649,6 +8008,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #343
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7671,6 +8031,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #344
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7693,6 +8054,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #345
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7715,6 +8077,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #346
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7737,6 +8100,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #347
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7759,6 +8123,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #348
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7781,6 +8146,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #349
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7803,6 +8169,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #350
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7825,6 +8192,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #351
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7847,6 +8215,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #352
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7865,6 +8234,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #353
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7883,6 +8253,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #354
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7901,6 +8272,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #355
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7919,6 +8291,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #356
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7937,6 +8310,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #357
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7955,6 +8329,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #358
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7973,6 +8348,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #359
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -7991,6 +8367,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #360
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8009,6 +8386,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #361
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8027,6 +8405,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #362
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8045,6 +8424,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #363
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8063,6 +8443,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #364
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8081,6 +8462,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #365
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8099,6 +8481,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #366
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8117,6 +8500,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #367
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8135,6 +8519,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #368
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8153,6 +8538,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #369
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8171,6 +8557,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #370
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8192,6 +8579,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #371
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8213,6 +8601,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #372
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8234,6 +8623,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #373
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8258,6 +8648,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #374
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8282,6 +8673,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #375
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8306,6 +8698,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #376
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8328,6 +8721,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #377
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8350,6 +8744,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #378
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8372,6 +8767,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #379
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8394,6 +8790,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #380
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8416,6 +8813,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #381
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8438,6 +8836,283 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #382
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id = (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #383
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id in (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #384
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id is not distinct from (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #385
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id > (normalize_decfloat(123456.78)) and id < (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #386
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id >= (normalize_decfloat(123456.78)) and id <= (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #387
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id between (normalize_decfloat(123456.78)) and (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #388
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id = (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #389
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id in (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #390
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id is not distinct from (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #391
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id > (quantize(0.1, 9.9)) and id < (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #392
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id >= (quantize(0.1, 9.9)) and id <= (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #393
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id between (quantize(0.1, 9.9)) and (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "RDB_RELS" as "X R" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "RDB_PROC" as "X P" Access By ID
+........................-> Bitmap
+............................-> Index "RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #394
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8460,6 +9135,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #395
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8482,6 +9158,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #396
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8504,6 +9181,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #397
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8526,6 +9204,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #398
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8548,6 +9227,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #399
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8570,6 +9250,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #400
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8592,6 +9273,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #401
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8614,6 +9296,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #402
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8636,6 +9319,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #403
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8658,6 +9342,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #404
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8680,6 +9365,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #405
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8702,6 +9388,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #406
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8724,6 +9411,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #407
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8742,6 +9430,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #408
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8760,6 +9449,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #409
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8782,6 +9472,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #410
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8804,6 +9495,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #411
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8826,6 +9518,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #412
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8848,6 +9541,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #413
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8870,6 +9564,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #414
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8892,6 +9587,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #415
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8914,6 +9610,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #416
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8932,6 +9629,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #417
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8950,6 +9648,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #418
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8972,6 +9671,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #419
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -8994,6 +9694,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #420
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9016,6 +9717,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #421
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9038,6 +9740,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #422
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9060,6 +9763,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #423
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9082,6 +9786,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #424
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9104,6 +9809,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #425
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9122,6 +9828,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #426
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9140,6 +9847,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #427
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9162,6 +9870,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #428
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9184,6 +9893,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #429
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9206,6 +9916,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #430
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9228,6 +9939,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #431
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9250,6 +9962,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #432
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9272,6 +9985,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #433
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9294,6 +10008,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #434
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9312,6 +10027,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #435
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9330,6 +10046,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #436
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9352,6 +10069,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #437
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9374,6 +10092,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #438
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9396,6 +10115,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #439
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9418,6 +10138,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #440
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9440,6 +10161,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #441
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9462,6 +10184,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #442
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9484,6 +10207,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #443
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9502,6 +10226,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #444
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9520,6 +10245,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #445
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9542,6 +10268,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #446
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9564,6 +10291,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #447
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9586,6 +10314,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #448
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9608,6 +10337,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #449
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9630,6 +10360,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #450
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9652,6 +10383,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #451
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9674,6 +10406,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #452
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9692,6 +10425,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #453
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9710,6 +10444,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #454
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9732,6 +10467,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #455
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9754,6 +10490,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #456
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9776,6 +10513,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #457
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9798,6 +10536,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #458
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9820,6 +10559,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #459
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9842,6 +10582,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #460
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9864,6 +10605,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #461
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9882,6 +10624,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #462
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9900,6 +10643,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #463
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9922,6 +10666,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #464
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9944,6 +10689,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #465
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9966,6 +10712,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #466
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -9988,6 +10735,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #467
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10010,6 +10758,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #468
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10032,6 +10781,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #469
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10054,6 +10804,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #470
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10072,6 +10823,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #471
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10090,6 +10842,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #472
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10108,6 +10861,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #473
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10126,6 +10880,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #474
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10144,6 +10899,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #475
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10162,6 +10918,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #476
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10180,6 +10937,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #477
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10198,6 +10956,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #478
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10220,6 +10979,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #479
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10242,6 +11002,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #480
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10264,6 +11025,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #481
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10286,6 +11048,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #482
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10308,6 +11071,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #483
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10330,6 +11094,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #484
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10352,6 +11117,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #485
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10374,6 +11140,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #486
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10396,6 +11163,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #487
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10418,6 +11186,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #488
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10440,6 +11209,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #489
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10462,6 +11232,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #490
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10484,6 +11255,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #491
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10506,6 +11278,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #492
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10528,6 +11301,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #493
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10550,6 +11324,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #494
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10572,6 +11347,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #495
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10594,6 +11370,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #496
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10616,6 +11393,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #497
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10638,6 +11416,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #498
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10660,6 +11439,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #499
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10682,6 +11462,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #500
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10704,6 +11485,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #501
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10726,6 +11508,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #502
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10748,6 +11531,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #503
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10770,6 +11554,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #504
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10792,6 +11577,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #505
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10814,6 +11600,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #506
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10836,6 +11623,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #507
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10858,6 +11646,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #508
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10880,6 +11669,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #509
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10902,6 +11692,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #510
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10924,6 +11715,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #511
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10946,6 +11738,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #512
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10968,6 +11761,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #513
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -10990,6 +11784,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #514
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11012,6 +11807,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #515
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11034,6 +11830,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #516
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11056,6 +11853,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #517
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11078,6 +11876,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #518
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11100,6 +11899,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #519
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11122,6 +11922,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #520
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11144,6 +11945,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #521
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11162,6 +11964,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #522
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11180,6 +11983,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #523
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11202,6 +12006,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #524
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11224,6 +12029,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #525
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11246,6 +12052,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #526
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11268,6 +12075,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #527
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11290,6 +12098,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #528
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11312,6 +12121,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #529
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11334,6 +12144,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #530
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11352,6 +12163,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #531
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11370,6 +12182,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #532
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11392,6 +12205,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #533
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11414,6 +12228,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #534
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11436,6 +12251,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #535
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11458,6 +12274,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #536
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11480,6 +12297,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #537
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11502,6 +12320,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #538
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11524,6 +12343,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #539
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11542,6 +12362,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #540
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11560,6 +12381,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #541
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11582,6 +12404,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #542
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11604,6 +12427,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #543
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11626,6 +12450,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #544
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11648,6 +12473,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #545
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11670,6 +12496,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #546
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11692,6 +12519,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #547
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11714,6 +12542,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #548
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11736,6 +12565,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #549
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11758,6 +12588,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #550
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11780,6 +12611,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #551
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11802,6 +12634,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #552
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11824,6 +12657,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #553
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11846,6 +12680,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #554
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11864,6 +12699,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #555
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11882,6 +12718,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #556
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11904,6 +12741,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #557
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11926,6 +12764,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #558
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11948,6 +12787,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #559
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11970,6 +12810,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #560
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -11992,6 +12833,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #561
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12014,6 +12856,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #562
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12036,6 +12879,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #563
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12054,6 +12898,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #564
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12072,6 +12917,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #565
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12094,6 +12940,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #566
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12116,6 +12963,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #567
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12138,6 +12986,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #568
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12160,6 +13009,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #569
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12182,6 +13032,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #570
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12204,6 +13055,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #571
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12226,6 +13078,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #572
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12244,6 +13097,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #573
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12262,6 +13116,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #574
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12284,6 +13139,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #575
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12306,6 +13162,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #576
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12328,6 +13185,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #577
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12350,6 +13208,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #578
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12372,6 +13231,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #579
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12394,6 +13254,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #580
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12416,6 +13277,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #581
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12438,6 +13300,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #582
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12460,6 +13323,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #583
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12482,6 +13346,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #584
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12504,6 +13369,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #585
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12526,6 +13392,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #586
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12548,6 +13415,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #587
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12570,6 +13438,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #588
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12592,6 +13461,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #589
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12614,6 +13484,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #590
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12636,6 +13507,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #591
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12658,6 +13530,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #592
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12680,6 +13553,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #593
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12702,6 +13576,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #594
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12724,6 +13599,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #595
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12746,6 +13622,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #596
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12768,6 +13645,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #597
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12790,6 +13668,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #598
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12812,6 +13691,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #599
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12830,6 +13710,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #600
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12848,6 +13729,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #601
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12866,6 +13748,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #602
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12884,6 +13767,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #603
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12902,6 +13786,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #604
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12920,6 +13805,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #605
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12938,6 +13824,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #606
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12956,6 +13843,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #607
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12974,6 +13862,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #608
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -12992,6 +13881,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #609
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13010,6 +13900,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #610
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13028,6 +13919,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #611
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13046,6 +13938,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #612
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13064,6 +13957,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #613
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13086,6 +13980,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #614
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13108,6 +14003,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #615
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13130,6 +14026,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #616
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13152,6 +14049,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #617
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13174,6 +14072,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #618
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13196,6 +14095,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #619
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13216,6 +14116,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #620
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13236,6 +14137,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #621
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13256,6 +14158,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #622
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13280,6 +14183,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #623
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13304,6 +14208,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #624
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13328,6 +14233,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #625
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13348,6 +14254,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #626
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13368,6 +14275,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #627
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13388,6 +14296,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #628
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13412,6 +14321,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #629
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13436,6 +14346,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #630
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13460,6 +14371,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #631
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13482,6 +14394,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #632
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13504,6 +14417,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #633
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13526,6 +14440,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #634
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13552,6 +14467,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #635
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13578,6 +14494,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #636
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13604,6 +14521,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #637
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13626,6 +14544,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #638
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13648,6 +14567,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #639
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13670,6 +14590,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #640
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13690,6 +14611,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #641
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13710,6 +14632,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #642
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13730,6 +14653,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #643
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13754,6 +14678,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #644
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13778,6 +14703,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #645
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13802,6 +14728,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #646
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13822,6 +14749,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #647
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13842,6 +14770,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #648
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13862,6 +14791,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #649
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13886,6 +14816,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #650
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13910,6 +14841,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #651
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13934,6 +14866,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #652
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13954,6 +14887,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #653
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13974,6 +14908,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #654
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -13994,6 +14929,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #655
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14018,6 +14954,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #656
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14042,6 +14979,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #657
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14066,6 +15004,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #658
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14089,6 +15028,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #659
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14112,6 +15052,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #660
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14135,6 +15076,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #661
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14165,6 +15107,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #662
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14195,6 +15138,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #663
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14225,6 +15169,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #664
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14250,6 +15195,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #665
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14275,6 +15221,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #666
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14300,6 +15247,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #667
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14334,6 +15282,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #668
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14368,6 +15317,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #669
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14402,6 +15352,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #670
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14427,6 +15378,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #671
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14452,6 +15404,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #672
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14477,6 +15430,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #673
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14511,6 +15465,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #674
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14545,6 +15500,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #675
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14579,6 +15535,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #676
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14604,6 +15561,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #677
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14629,6 +15587,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #678
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14654,6 +15613,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #679
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14688,6 +15648,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #680
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14722,6 +15683,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #681
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14756,6 +15718,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #682
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14779,6 +15742,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #683
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14802,6 +15766,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #684
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14825,6 +15790,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #685
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14855,6 +15821,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #686
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14885,6 +15852,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #687
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14915,6 +15883,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #688
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14938,6 +15907,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #689
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14961,6 +15931,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #690
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -14984,6 +15955,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #691
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15014,6 +15986,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #692
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15044,6 +16017,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #693
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15074,6 +16048,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #694
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15097,6 +16072,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #695
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15120,6 +16096,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #696
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15143,6 +16120,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #697
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15173,6 +16151,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #698
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15203,6 +16182,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #699
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15233,6 +16213,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #700
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15256,6 +16237,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #701
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15279,6 +16261,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #702
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15302,6 +16285,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #703
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15332,6 +16316,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #704
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15362,6 +16347,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #705
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15392,6 +16378,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #706
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15415,6 +16402,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #707
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15438,6 +16426,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #708
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15461,6 +16450,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #709
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15491,6 +16481,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #710
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15521,6 +16512,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #711
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15551,6 +16543,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #712
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15574,6 +16567,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #713
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15597,6 +16591,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #714
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15620,6 +16615,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #715
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15650,6 +16646,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #716
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15680,6 +16677,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #717
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15710,6 +16708,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #718
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15733,6 +16732,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #719
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15756,6 +16756,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #720
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15779,6 +16780,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #721
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15809,6 +16811,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #722
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15839,6 +16842,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #723
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15869,6 +16873,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #724
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15892,6 +16897,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #725
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15915,6 +16921,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #726
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15938,6 +16945,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #727
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15968,6 +16976,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #728
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -15998,6 +17007,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #729
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16028,6 +17038,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #730
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16051,6 +17062,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #731
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16074,6 +17086,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #732
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16097,6 +17110,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #733
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16127,6 +17141,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #734
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16157,6 +17172,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #735
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16187,6 +17203,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #736
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16207,6 +17224,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #737
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16227,6 +17245,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #738
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16247,6 +17266,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #739
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16271,6 +17291,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #740
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16295,6 +17316,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #741
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16319,6 +17341,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #742
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16339,6 +17362,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #743
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16359,6 +17383,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #744
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16379,6 +17404,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #745
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16403,6 +17429,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #746
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16427,6 +17454,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #747
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16451,6 +17479,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #748
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16471,6 +17500,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #749
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16491,6 +17521,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #750
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16511,6 +17542,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #751
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16535,6 +17567,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #752
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16559,6 +17592,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #753
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16583,6 +17617,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #754
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16603,6 +17638,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #755
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16623,6 +17659,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #756
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16643,6 +17680,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #757
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16667,6 +17705,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #758
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16691,6 +17730,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #759
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16715,6 +17755,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #760
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16735,6 +17776,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #761
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16755,6 +17797,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #762
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16775,6 +17818,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #763
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16799,6 +17843,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #764
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16823,6 +17868,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #765
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16847,6 +17893,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #766
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16867,6 +17914,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #767
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16887,6 +17935,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #768
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16907,6 +17956,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #769
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16931,6 +17981,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #770
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16955,6 +18006,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #771
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -16979,6 +18031,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #772
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17000,6 +18053,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #773
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17021,6 +18075,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #774
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17042,6 +18097,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #775
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17066,6 +18122,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #776
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17090,6 +18147,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #777
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17114,6 +18172,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #778
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17135,6 +18194,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #779
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17156,6 +18216,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #780
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17177,6 +18238,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #781
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17196,6 +18258,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #782
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17215,6 +18278,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #783
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17234,6 +18298,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #784
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17256,6 +18321,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #785
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17278,6 +18344,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #786
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17300,6 +18367,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #787
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17322,6 +18390,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #788
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17344,6 +18413,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #789
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17366,6 +18436,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #790
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17388,6 +18459,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #791
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17410,6 +18482,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #792
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17432,6 +18505,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #793
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17450,6 +18524,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #794
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17468,6 +18543,7 @@ def test_1(act: Action):
         ................-> Filter
         ....................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #795
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17489,6 +18565,7 @@ def test_1(act: Action):
     """
 
     expected_stdout_6x = f"""
+        -- BLOCK #1
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17511,6 +18588,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #2
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17533,6 +18611,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #3
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17555,6 +18634,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #4
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17577,6 +18657,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #5
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17599,6 +18680,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #6
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17621,6 +18703,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #7
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17643,6 +18726,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #8
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17665,6 +18749,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #9
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17687,6 +18772,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #10
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17709,6 +18795,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #11
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17731,6 +18818,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #12
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17753,6 +18841,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #13
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17775,6 +18864,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #14
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17797,6 +18887,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #15
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17819,6 +18910,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #16
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17841,6 +18933,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #17
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17863,6 +18956,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #18
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17885,6 +18979,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #19
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17907,6 +19002,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #20
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17929,6 +19025,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #21
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17951,6 +19048,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #22
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17973,6 +19071,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #23
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -17995,6 +19094,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #24
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18017,6 +19117,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #25
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18039,6 +19140,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #26
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18061,6 +19163,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #27
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18083,6 +19186,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #28
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18105,6 +19209,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #29
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18127,6 +19232,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #30
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18149,6 +19255,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #31
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18171,6 +19278,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #32
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18193,6 +19301,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #33
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18215,6 +19324,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #34
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18237,6 +19347,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #35
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18259,6 +19370,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #36
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18281,6 +19393,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #37
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18303,6 +19416,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #38
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18325,6 +19439,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #39
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18347,6 +19462,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #40
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18369,6 +19485,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #41
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18391,6 +19508,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #42
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18413,6 +19531,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #43
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18435,6 +19554,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #44
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18457,6 +19577,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #45
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18479,6 +19600,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #46
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18501,6 +19623,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #47
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18523,6 +19646,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #48
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18545,6 +19669,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #49
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18567,6 +19692,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #50
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18589,6 +19715,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #51
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18611,6 +19738,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #52
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18633,6 +19761,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #53
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18655,6 +19784,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #54
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18677,6 +19807,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #55
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18699,6 +19830,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #56
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18721,6 +19853,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #57
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18743,6 +19876,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #58
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18765,6 +19899,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #59
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18787,6 +19922,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #60
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18809,6 +19945,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #61
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18831,6 +19968,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #62
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18853,6 +19991,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #63
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18875,6 +20014,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #64
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18897,6 +20037,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #65
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18919,6 +20060,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #66
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18941,6 +20083,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #67
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18963,6 +20106,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #68
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -18985,6 +20129,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #69
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19007,6 +20152,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #70
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19029,6 +20175,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #71
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19051,6 +20198,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #72
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19073,6 +20221,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #73
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19095,6 +20244,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #74
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19117,6 +20267,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #75
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19139,6 +20290,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #76
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19161,6 +20313,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #77
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19183,6 +20336,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #78
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19205,6 +20359,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #79
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19227,6 +20382,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #80
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19249,6 +20405,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #81
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19271,6 +20428,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #82
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19293,6 +20451,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #83
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19315,6 +20474,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #84
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19337,6 +20497,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #85
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19359,6 +20520,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #86
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19381,6 +20543,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #87
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19403,6 +20566,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #88
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19425,6 +20589,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #89
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19447,6 +20612,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #90
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19469,6 +20635,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #91
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19491,6 +20658,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #92
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19513,6 +20681,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #93
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19535,6 +20704,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #94
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19557,6 +20727,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #95
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19579,6 +20750,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #96
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19601,6 +20773,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #97
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19623,6 +20796,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #98
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19645,6 +20819,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #99
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19667,6 +20842,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #100
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19689,6 +20865,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #101
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19711,6 +20888,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #102
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19733,6 +20911,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #103
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19755,6 +20934,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #104
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19777,6 +20957,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #105
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19799,6 +20980,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #106
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19821,6 +21003,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #107
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19843,6 +21026,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #108
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19865,6 +21049,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #109
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19887,6 +21072,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #110
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19909,6 +21095,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #111
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19931,6 +21118,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #112
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19953,6 +21141,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #113
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19975,6 +21164,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #114
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -19997,6 +21187,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #115
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20019,6 +21210,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #116
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20041,6 +21233,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #117
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20063,6 +21256,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #118
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20085,6 +21279,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #119
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20107,6 +21302,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #120
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20129,6 +21325,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #121
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20151,6 +21348,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #122
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20173,6 +21371,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #123
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20195,6 +21394,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #124
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20217,6 +21417,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #125
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20239,6 +21440,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #126
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20261,6 +21463,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #127
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20283,6 +21486,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #128
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20305,6 +21509,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #129
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20327,6 +21532,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #130
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20349,6 +21555,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #131
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20371,6 +21578,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #132
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20393,6 +21601,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #133
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20415,6 +21624,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #134
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20437,6 +21647,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #135
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20459,6 +21670,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #136
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20481,6 +21693,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #137
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20503,6 +21716,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #138
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20525,6 +21739,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #139
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20547,6 +21762,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #140
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20569,6 +21785,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #141
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20591,6 +21808,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #142
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20613,6 +21831,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #143
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20635,6 +21854,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #144
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20657,6 +21877,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #145
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20679,6 +21900,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #146
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20701,6 +21923,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #147
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20723,6 +21946,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #148
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20745,6 +21969,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #149
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20767,6 +21992,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #150
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20789,6 +22015,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #151
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20811,6 +22038,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #152
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20833,6 +22061,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #153
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20855,6 +22084,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #154
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20877,6 +22107,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #155
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20899,6 +22130,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #156
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20921,6 +22153,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #157
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20943,6 +22176,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #158
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20965,6 +22199,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #159
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -20987,6 +22222,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #160
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21009,6 +22245,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #161
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21031,6 +22268,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #162
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21053,6 +22291,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #163
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21075,6 +22314,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #164
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21097,6 +22337,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #165
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21119,6 +22360,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #166
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21141,6 +22383,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #167
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21163,6 +22406,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #168
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21185,6 +22429,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #169
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21207,6 +22452,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #170
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21229,6 +22475,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #171
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21251,6 +22498,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #172
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21273,6 +22521,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #173
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21295,6 +22544,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #174
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21317,6 +22567,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #175
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21339,6 +22590,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #176
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21361,6 +22613,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #177
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21383,6 +22636,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #178
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21405,6 +22659,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #179
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21427,6 +22682,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #180
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21449,6 +22705,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #181
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21471,6 +22728,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #182
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21493,6 +22751,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #183
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21515,6 +22774,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #184
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21537,6 +22797,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #185
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21559,6 +22820,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #186
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21581,6 +22843,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #187
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21603,6 +22866,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #188
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21625,6 +22889,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #189
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21647,6 +22912,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #190
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21669,6 +22935,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #191
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21691,6 +22958,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #192
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21713,6 +22981,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #193
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21735,6 +23004,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #194
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21757,6 +23027,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #195
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21779,6 +23050,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #196
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21801,6 +23073,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #197
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21823,6 +23096,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #198
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21845,6 +23119,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #199
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21867,6 +23142,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #200
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21889,6 +23165,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #201
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21911,6 +23188,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #202
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21933,6 +23211,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #203
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21955,6 +23234,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #204
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21977,6 +23257,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #205
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -21999,6 +23280,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #206
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22021,6 +23303,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #207
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22043,6 +23326,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #208
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22065,6 +23349,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #209
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22087,6 +23372,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #210
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22109,6 +23395,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #211
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22131,6 +23418,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #212
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22153,6 +23441,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #213
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22175,6 +23464,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #214
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22197,6 +23487,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #215
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22219,6 +23510,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #216
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22241,6 +23533,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #217
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22263,6 +23556,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #218
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22285,6 +23579,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #219
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22307,6 +23602,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #220
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22329,6 +23625,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #221
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22351,6 +23648,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #222
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22373,6 +23671,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #223
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22395,6 +23694,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #224
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22417,6 +23717,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #225
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22439,6 +23740,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #226
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22461,6 +23763,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #227
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22483,6 +23786,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #228
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22505,6 +23809,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #229
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22527,6 +23832,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #230
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22549,6 +23855,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #231
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22571,6 +23878,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #232
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22593,6 +23901,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #233
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22615,6 +23924,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #234
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22637,6 +23947,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #235
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22659,6 +23970,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #236
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22681,6 +23993,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #237
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22703,6 +24016,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #238
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22725,6 +24039,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #239
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22747,6 +24062,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #240
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22769,6 +24085,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #241
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22791,6 +24108,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #242
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22813,6 +24131,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #243
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22835,6 +24154,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #244
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22857,6 +24177,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #245
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22879,6 +24200,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #246
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22901,6 +24223,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #247
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22923,6 +24246,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #248
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22945,6 +24269,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #249
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22967,6 +24292,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #250
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -22989,6 +24315,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #251
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23011,6 +24338,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #252
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23033,6 +24361,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #253
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23055,6 +24384,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #254
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23077,6 +24407,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #255
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23099,6 +24430,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #256
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23121,6 +24453,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #257
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23143,6 +24476,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #258
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23165,6 +24499,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #259
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23187,6 +24522,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #260
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23209,6 +24545,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #261
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23231,6 +24568,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #262
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23253,6 +24591,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #263
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23275,6 +24614,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #264
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23297,6 +24637,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #265
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23319,6 +24660,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #266
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23341,6 +24683,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #267
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23363,6 +24706,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #268
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23385,6 +24729,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #269
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23407,6 +24752,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #270
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23429,6 +24775,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #271
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23451,6 +24798,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #272
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23473,6 +24821,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #273
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23495,6 +24844,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #274
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23517,6 +24867,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #275
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23539,6 +24890,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #276
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23561,6 +24913,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #277
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23583,6 +24936,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #278
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23605,6 +24959,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #279
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23627,6 +24982,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #280
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23649,6 +25005,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #281
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23671,6 +25028,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #282
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23693,6 +25051,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #283
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23715,6 +25074,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #284
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23737,6 +25097,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #285
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23759,6 +25120,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #286
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23781,6 +25143,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #287
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23803,6 +25166,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #288
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23825,6 +25189,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #289
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23847,6 +25212,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #290
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23869,6 +25235,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #291
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23891,6 +25258,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #292
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23913,6 +25281,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #293
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23935,6 +25304,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #294
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23957,6 +25327,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #295
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -23979,6 +25350,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #296
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24001,6 +25373,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #297
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24023,6 +25396,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #298
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24045,6 +25419,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #299
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24067,6 +25442,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #300
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24089,6 +25465,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #301
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24111,6 +25488,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #302
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24133,6 +25511,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #303
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24155,6 +25534,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #304
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24177,6 +25557,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #305
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24199,6 +25580,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #306
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24221,6 +25603,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #307
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24243,6 +25626,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #308
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24265,6 +25649,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #309
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24287,6 +25672,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #310
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24309,6 +25695,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #311
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24331,6 +25718,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #312
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24353,6 +25741,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #313
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24375,6 +25764,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #314
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24397,6 +25787,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #315
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24419,6 +25810,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #316
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24441,6 +25833,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #317
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24463,6 +25856,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #318
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24485,6 +25879,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #319
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24507,6 +25902,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #320
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24529,6 +25925,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #321
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24551,6 +25948,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #322
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24573,6 +25971,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #323
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24595,6 +25994,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #324
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24617,6 +26017,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #325
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24639,6 +26040,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #326
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24661,6 +26063,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #327
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24683,6 +26086,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #328
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24705,6 +26109,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #329
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24727,6 +26132,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #330
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24749,6 +26155,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #331
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24771,6 +26178,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #332
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24793,6 +26201,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #333
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24815,6 +26224,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #334
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24837,6 +26247,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #335
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24859,6 +26270,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #336
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24881,6 +26293,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #337
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24903,6 +26316,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #338
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24925,6 +26339,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #339
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24947,6 +26362,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #340
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24969,6 +26385,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #341
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -24991,6 +26408,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #342
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25013,6 +26431,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #343
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25035,6 +26454,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #344
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25057,6 +26477,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #345
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25079,6 +26500,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #346
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25101,6 +26523,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #347
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25123,6 +26546,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #348
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25145,6 +26569,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #349
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25167,6 +26592,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #350
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25189,6 +26615,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #351
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25211,6 +26638,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #352
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25233,6 +26661,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #353
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25255,6 +26684,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #354
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25277,6 +26707,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #355
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25299,6 +26730,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #356
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25321,6 +26753,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #357
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25343,6 +26776,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #358
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25365,6 +26799,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #359
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25387,6 +26822,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #360
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25409,6 +26845,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #361
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25431,6 +26868,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #362
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25453,6 +26891,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #363
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25475,6 +26914,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #364
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25497,6 +26937,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #365
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25519,6 +26960,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #366
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25541,6 +26983,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #367
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25563,6 +27006,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #368
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25585,6 +27029,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #369
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25607,6 +27052,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #370
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25632,6 +27078,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #371
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25657,6 +27104,7 @@ def test_1(act: Action):
         ........-> Filter
         ............-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #372
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25682,6 +27130,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #373
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25710,6 +27159,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #374
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25738,6 +27188,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #375
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25766,6 +27217,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #376
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25788,6 +27240,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #377
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25810,6 +27263,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #378
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25832,6 +27286,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #379
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25854,6 +27309,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #380
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25876,6 +27332,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #381
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25898,6 +27355,283 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #382
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id = (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #383
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id in (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #384
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id is not distinct from (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #385
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id > (normalize_decfloat(123456.78)) and id < (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #386
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id >= (normalize_decfloat(123456.78)) and id <= (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #387
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id between (normalize_decfloat(123456.78)) and (normalize_decfloat(123456.78))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #388
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id = (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #389
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id in (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #390
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id is not distinct from (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Unique Scan
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Unique Scan
+        {DELIM_STR}
+        -- BLOCK #391
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id > (quantize(0.1, 9.9)) and id < (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #392
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id >= (quantize(0.1, 9.9)) and id <= (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #393
+        select * from
+        (
+           select r.rel_id as id, schema_name as schema_name, r.rel_name as name 
+           from rdb_rels r
+           UNION DISTINCT
+           select p.prc_id, schema_name, p.pkg_name
+           from rdb_proc p
+        ) as x where
+     id between (quantize(0.1, 9.9)) and (quantize(0.1, 9.9))
+Select Expression
+....-> Unique Sort (record length: 192, key length: 152)
+........-> Filter
+............-> Union
+................-> Filter
+....................-> Table "PUBLIC"."RDB_RELS" as "X" "R" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_RELS_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+................-> Filter
+....................-> Table "PUBLIC"."RDB_PROC" as "X" "P" Access By ID
+........................-> Bitmap
+............................-> Index "PUBLIC"."RDB_PROC_PK" Range Scan (lower bound: 1/1, upper bound: 1/1)
+        {DELIM_STR}
+        -- BLOCK #394
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25920,6 +27654,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #395
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25942,6 +27677,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #396
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25964,6 +27700,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #397
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -25986,6 +27723,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #398
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26008,6 +27746,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #399
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26030,6 +27769,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #400
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26052,6 +27792,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #401
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26074,6 +27815,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #402
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26096,6 +27838,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #403
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26118,6 +27861,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #404
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26140,6 +27884,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #405
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26162,6 +27907,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #406
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26184,6 +27930,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #407
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26206,6 +27953,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #408
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26228,6 +27976,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #409
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26250,6 +27999,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #410
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26272,6 +28022,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #411
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26294,6 +28045,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #412
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26316,6 +28068,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #413
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26338,6 +28091,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #414
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26360,6 +28114,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #415
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26382,6 +28137,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #416
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26404,6 +28160,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #417
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26426,6 +28183,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #418
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26448,6 +28206,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #419
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26470,6 +28229,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #420
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26492,6 +28252,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #421
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26514,6 +28275,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #422
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26536,6 +28298,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #423
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26558,6 +28321,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #424
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26580,6 +28344,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #425
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26602,6 +28367,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #426
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26624,6 +28390,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #427
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26646,6 +28413,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #428
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26668,6 +28436,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #429
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26690,6 +28459,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #430
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26712,6 +28482,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #431
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26734,6 +28505,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #432
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26756,6 +28528,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #433
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26778,6 +28551,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #434
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26800,6 +28574,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #435
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26822,6 +28597,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #436
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26844,6 +28620,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #437
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26866,6 +28643,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #438
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26888,6 +28666,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #439
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26910,6 +28689,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #440
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26932,6 +28712,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #441
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26954,6 +28735,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #442
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26976,6 +28758,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #443
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -26998,6 +28781,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #444
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27020,6 +28804,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #445
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27042,6 +28827,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #446
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27064,6 +28850,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #447
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27086,6 +28873,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #448
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27108,6 +28896,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #449
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27130,6 +28919,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #450
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27152,6 +28942,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #451
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27174,6 +28965,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #452
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27196,6 +28988,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #453
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27218,6 +29011,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #454
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27240,6 +29034,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #455
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27262,6 +29057,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #456
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27284,6 +29080,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #457
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27306,6 +29103,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #458
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27328,6 +29126,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #459
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27350,6 +29149,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #460
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27372,6 +29172,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #461
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27394,6 +29195,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #462
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27416,6 +29218,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #463
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27438,6 +29241,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #464
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27460,6 +29264,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #465
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27482,6 +29287,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #466
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27504,6 +29310,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #467
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27526,6 +29333,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #468
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27548,6 +29356,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #469
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27570,6 +29379,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #470
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27592,6 +29402,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #471
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27614,6 +29425,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #472
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27636,6 +29448,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #473
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27658,6 +29471,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #474
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27680,6 +29494,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #475
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27702,6 +29517,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #476
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27724,6 +29540,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #477
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27746,6 +29563,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #478
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27768,6 +29586,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #479
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27790,6 +29609,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #480
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27812,6 +29632,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #481
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27834,6 +29655,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #482
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27856,6 +29678,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #483
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27878,6 +29701,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #484
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27900,6 +29724,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #485
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27922,6 +29747,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #486
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27944,6 +29770,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #487
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27966,6 +29793,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #488
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -27988,6 +29816,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #489
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28010,6 +29839,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #490
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28032,6 +29862,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #491
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28054,6 +29885,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #492
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28076,6 +29908,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #493
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28098,6 +29931,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #494
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28120,6 +29954,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #495
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28142,6 +29977,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #496
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28164,6 +30000,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #497
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28186,6 +30023,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #498
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28208,6 +30046,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #499
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28230,6 +30069,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #500
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28252,6 +30092,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #501
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28274,6 +30115,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #502
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28296,6 +30138,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #503
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28318,6 +30161,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #504
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28340,6 +30184,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #505
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28362,6 +30207,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #506
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28384,6 +30230,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #507
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28406,6 +30253,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #508
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28428,6 +30276,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #509
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28450,6 +30299,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #510
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28472,6 +30322,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #511
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28494,6 +30345,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #512
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28516,6 +30368,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #513
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28538,6 +30391,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #514
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28560,6 +30414,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #515
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28582,6 +30437,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #516
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28604,6 +30460,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #517
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28626,6 +30483,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #518
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28648,6 +30506,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #519
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28670,6 +30529,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #520
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28692,6 +30552,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #521
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28714,6 +30575,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #522
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28736,6 +30598,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #523
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28758,6 +30621,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #524
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28780,6 +30644,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #525
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28802,6 +30667,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #526
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28824,6 +30690,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #527
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28846,6 +30713,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #528
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28868,6 +30736,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #529
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28890,6 +30759,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #530
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28912,6 +30782,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #531
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28934,6 +30805,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #532
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28956,6 +30828,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #533
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -28978,6 +30851,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #534
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29000,6 +30874,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #535
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29022,6 +30897,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #536
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29044,6 +30920,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #537
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29066,6 +30943,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #538
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29088,6 +30966,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #539
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29110,6 +30989,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #540
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29132,6 +31012,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #541
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29154,6 +31035,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #542
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29176,6 +31058,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #543
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29198,6 +31081,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #544
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29220,6 +31104,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #545
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29242,6 +31127,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #546
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29264,6 +31150,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #547
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29286,6 +31173,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #548
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29308,6 +31196,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #549
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29330,6 +31219,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #550
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29352,6 +31242,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #551
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29374,6 +31265,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #552
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29396,6 +31288,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #553
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29418,6 +31311,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #554
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29440,6 +31334,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #555
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29462,6 +31357,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #556
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29484,6 +31380,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #557
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29506,6 +31403,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #558
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29528,6 +31426,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #559
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29550,6 +31449,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #560
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29572,6 +31472,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #561
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29594,6 +31495,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #562
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29616,6 +31518,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #563
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29638,6 +31541,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #564
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29660,6 +31564,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #565
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29682,6 +31587,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #566
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29704,6 +31610,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #567
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29726,6 +31633,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #568
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29748,6 +31656,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #569
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29770,6 +31679,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #570
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29792,6 +31702,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #571
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29814,6 +31725,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #572
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29836,6 +31748,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #573
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29858,6 +31771,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #574
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29880,6 +31794,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #575
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29902,6 +31817,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #576
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29924,6 +31840,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #577
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29946,6 +31863,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #578
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29968,6 +31886,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #579
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -29990,6 +31909,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #580
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30012,6 +31932,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #581
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30034,6 +31955,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #582
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30056,6 +31978,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #583
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30078,6 +32001,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #584
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30100,6 +32024,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #585
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30122,6 +32047,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #586
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30144,6 +32070,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #587
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30166,6 +32093,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #588
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30188,6 +32116,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #589
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30210,6 +32139,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #590
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30232,6 +32162,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #591
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30254,6 +32185,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #592
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30276,6 +32208,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #593
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30298,6 +32231,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #594
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30320,6 +32254,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #595
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30342,6 +32277,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #596
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30364,6 +32300,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #597
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30386,6 +32323,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #598
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30408,6 +32346,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #599
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30430,6 +32369,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #600
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30452,6 +32392,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #601
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30474,6 +32415,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #602
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30496,6 +32438,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #603
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30518,6 +32461,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #604
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30540,6 +32484,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #605
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30562,6 +32507,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #606
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30584,6 +32530,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #607
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30606,6 +32553,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #608
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30628,6 +32576,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #609
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30650,6 +32599,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #610
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30672,6 +32622,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #611
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30694,6 +32645,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #612
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30716,6 +32668,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #613
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30738,6 +32691,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #614
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30760,6 +32714,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #615
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30782,6 +32737,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Unique Scan
         {DELIM_STR}
+        -- BLOCK #616
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30804,6 +32760,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #617
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30826,6 +32783,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #618
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30848,6 +32806,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_PK Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #619
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30868,6 +32827,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #620
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30888,6 +32848,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #621
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30908,6 +32869,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #622
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30932,6 +32894,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #623
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30956,6 +32919,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #624
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -30980,6 +32944,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #625
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31000,6 +32965,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #626
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31020,6 +32986,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #627
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31040,6 +33007,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #628
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31064,6 +33032,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #629
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31088,6 +33057,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #630
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31112,6 +33082,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #631
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31138,6 +33109,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #632
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31164,6 +33136,7 @@ def test_1(act: Action):
         ............-> Aggregate
         ................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #633
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31190,6 +33163,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #634
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31220,6 +33194,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #635
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31250,6 +33225,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #636
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31280,6 +33256,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #637
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31306,6 +33283,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #638
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31332,6 +33310,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #639
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31358,6 +33337,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #640
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31378,6 +33358,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #641
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31398,6 +33379,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #642
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31418,6 +33400,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #643
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31442,6 +33425,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #644
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31466,6 +33450,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #645
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31490,6 +33475,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #646
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31510,6 +33496,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #647
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31530,6 +33517,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #648
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31550,6 +33538,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #649
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31574,6 +33563,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #650
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31598,6 +33588,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #651
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31622,6 +33613,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #652
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31642,6 +33634,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #653
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31662,6 +33655,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #654
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31682,6 +33676,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #655
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31706,6 +33701,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #656
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31730,6 +33726,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #657
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31754,6 +33751,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #658
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31777,6 +33775,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #659
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31800,6 +33799,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #660
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31823,6 +33823,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #661
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31853,6 +33854,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #662
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31883,6 +33885,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #663
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31913,6 +33916,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #664
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31938,6 +33942,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #665
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31963,6 +33968,7 @@ def test_1(act: Action):
         ....................................-> Record Buffer (record length: L)
         ........................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #666
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -31988,6 +33994,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #667
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32022,6 +34029,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #668
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32056,6 +34064,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #669
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32090,6 +34099,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #670
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32115,6 +34125,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #671
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32140,6 +34151,7 @@ def test_1(act: Action):
         ....................................-> Record Buffer (record length: L)
         ........................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #672
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32165,6 +34177,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #673
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32199,6 +34212,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #674
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32233,6 +34247,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #675
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32267,6 +34282,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #676
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32292,6 +34308,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #677
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32317,6 +34334,7 @@ def test_1(act: Action):
         ....................................-> Record Buffer (record length: L)
         ........................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #678
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32342,6 +34360,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #679
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32376,6 +34395,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #680
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32410,6 +34430,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #681
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32444,6 +34465,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #682
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32467,6 +34489,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #683
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32490,6 +34513,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #684
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32513,6 +34537,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #685
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32543,6 +34568,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #686
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32573,6 +34599,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #687
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32603,6 +34630,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #688
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32626,6 +34654,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #689
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32649,6 +34678,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #690
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32672,6 +34702,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #691
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32702,6 +34733,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #692
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32732,6 +34764,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #693
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32762,6 +34795,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #694
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32785,6 +34819,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #695
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32808,6 +34843,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #696
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32831,6 +34867,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #697
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32861,6 +34898,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #698
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32891,6 +34929,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #699
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32921,6 +34960,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #700
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32944,6 +34984,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #701
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32967,6 +35008,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #702
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -32990,6 +35032,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #703
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33020,6 +35063,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #704
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33050,6 +35094,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #705
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33080,6 +35125,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #706
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33103,6 +35149,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #707
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33126,6 +35173,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #708
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33149,6 +35197,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #709
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33179,6 +35228,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #710
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33209,6 +35259,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #711
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33239,6 +35290,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #712
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33262,6 +35314,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #713
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33285,6 +35338,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #714
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33308,6 +35362,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #715
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33338,6 +35393,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #716
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33368,6 +35424,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #717
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33398,6 +35455,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #718
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33421,6 +35479,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #719
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33444,6 +35503,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #720
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33467,6 +35527,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #721
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33497,6 +35558,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #722
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33527,6 +35589,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #723
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33557,6 +35620,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #724
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33580,6 +35644,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #725
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33603,6 +35668,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #726
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33626,6 +35692,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #727
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33656,6 +35723,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #728
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33686,6 +35754,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #729
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33716,6 +35785,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #730
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33739,6 +35809,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #731
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33762,6 +35833,7 @@ def test_1(act: Action):
         ............................-> Record Buffer (record length: L)
         ................................-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #732
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33785,6 +35857,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #733
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33815,6 +35888,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #734
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33845,6 +35919,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #735
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33875,6 +35950,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #736
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33895,6 +35971,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #737
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33915,6 +35992,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES as RT Full Scan
         {DELIM_STR}
+        -- BLOCK #738
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33935,6 +36013,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #739
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33959,6 +36038,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #740
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -33983,6 +36063,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #741
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34007,6 +36088,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #742
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34027,6 +36109,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #743
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34047,6 +36130,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES as RT Full Scan
         {DELIM_STR}
+        -- BLOCK #744
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34067,6 +36151,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #745
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34091,6 +36176,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #746
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34115,6 +36201,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #747
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34139,6 +36226,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #748
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34159,6 +36247,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #749
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34179,6 +36268,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES as RT Full Scan
         {DELIM_STR}
+        -- BLOCK #750
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34199,6 +36289,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #751
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34223,6 +36314,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #752
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34247,6 +36339,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #753
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34271,6 +36364,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #754
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34291,6 +36385,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #755
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34311,6 +36406,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES Full Scan
         {DELIM_STR}
+        -- BLOCK #756
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34331,6 +36427,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #757
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34355,6 +36452,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #758
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34379,6 +36477,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #759
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34403,6 +36502,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #760
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34423,6 +36523,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #761
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34443,6 +36544,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES Full Scan
         {DELIM_STR}
+        -- BLOCK #762
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34463,6 +36565,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #763
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34487,6 +36590,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #764
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34511,6 +36615,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #765
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34535,6 +36640,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #766
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34555,6 +36661,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #767
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34575,6 +36682,7 @@ def test_1(act: Action):
         ................-> Aggregate
         ....................-> Table SYSTEM.RDB$TYPES as RT Full Scan
         {DELIM_STR}
+        -- BLOCK #768
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34595,6 +36703,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #769
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34619,6 +36728,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #770
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34643,6 +36753,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #771
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34667,6 +36778,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #772
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34692,6 +36804,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #773
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34717,6 +36830,7 @@ def test_1(act: Action):
         ........-> Filter
         ............-> Table DUAL Full Scan
         {DELIM_STR}
+        -- BLOCK #774
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34742,6 +36856,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #775
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34770,6 +36885,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #776
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34798,6 +36914,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #777
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34826,6 +36943,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #778
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34851,6 +36969,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #779
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34876,6 +36995,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #780
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34901,6 +37021,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #781
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34920,6 +37041,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #782
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34939,6 +37061,7 @@ def test_1(act: Action):
         ............-> Record Buffer (record length: L)
         ................-> Procedure SYSTEM.RDB$TIME_ZONE_UTIL.TRANSITIONS Scan
         {DELIM_STR}
+        -- BLOCK #783
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34958,6 +37081,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #784
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -34980,6 +37104,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #785
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35002,6 +37127,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #786
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35024,6 +37150,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #787
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35046,6 +37173,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #788
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35068,6 +37196,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #789
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35090,6 +37219,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #790
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35112,6 +37242,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #791
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35134,6 +37265,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #792
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35156,6 +37288,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #793
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35178,6 +37311,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #794
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35200,6 +37334,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #795
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35222,6 +37357,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #796
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35244,6 +37380,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #797
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35266,6 +37403,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #798
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35288,6 +37426,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #799
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35310,6 +37449,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #800
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35332,6 +37472,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #801
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35354,6 +37495,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (lower bound: n/m, upper bound: n/m)
         {DELIM_STR}
+        -- BLOCK #802
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35376,6 +37518,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #803
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35398,6 +37541,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #804
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35420,6 +37564,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #805
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35445,6 +37590,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #806
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35471,6 +37617,7 @@ def test_1(act: Action):
         ............-> Record Buffer (record length: L)
         ................-> Function UNLIST as U Scan
         {DELIM_STR}
+        -- BLOCK #807
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35496,6 +37643,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #808
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35524,6 +37672,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #809
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35552,6 +37701,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #810
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35580,6 +37730,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #811
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35605,6 +37756,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #812
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35630,6 +37782,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #813
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35655,6 +37808,7 @@ def test_1(act: Action):
         ........................-> Bitmap
         ............................-> Index RDB_PROC_UNQ Range Scan (partial match: x/y)
         {DELIM_STR}
+        -- BLOCK #814
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35674,6 +37828,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #815
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35693,6 +37848,7 @@ def test_1(act: Action):
         ............-> Record Buffer (record length: L)
         ................-> Function UNLIST as U Scan
         {DELIM_STR}
+        -- BLOCK #816
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35712,6 +37868,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #817
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35734,6 +37891,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #818
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35756,6 +37914,7 @@ def test_1(act: Action):
         ................-> Table RDB_RELS as X R Full Scan
         ................-> Table RDB_PROC as X P Full Scan
         {DELIM_STR}
+        -- BLOCK #819
         select * from
         (
         select r.rel_id as id, schema_name as schema_name, r.rel_name as name
@@ -35793,7 +37952,13 @@ def test_1(act: Action):
 
     # (ordinal_no, function, operator, expected_text, actual_text) for each block whose content differs from expected:
     failed_blocks = []
-    n_actual_blocks = 0
+    # Blocks are numbered starting from 1, same as markers '-- BLOCK #N' in the expected output texts,
+    # so ordinal number of any failed block can be directly found in the source of this test.
+    n_actual_blocks = 1
+    # functions whose result column type is NOT in the list of known types (see below). Such functions
+    # must not be silently skipped, otherwise ALL subsequent blocks would be shifted and their
+    # comparison with expected data would become meaningless:
+    skipped_due_to_unknown_type = set()
 
     with act.db.connect() as con:
         cur = con.cursor()
@@ -35820,7 +37985,11 @@ def test_1(act: Action):
                     else:
                         continue # numeric, date/time or boolean - can not be used with this op_kind
                 else:
-                    if cur_cols[0][1] in (int, float):
+                    # ::: NB ::: 'None' here means that firebird-driver has no mapping for the SQL type of result column
+                    # (e.g. SQL_DECFLOAT on some driver versions), decimal.Decimal is returned by another driver versions
+                    # for the same decfloat columns. Both cases must be treated as NUMERIC, otherwise number of generated
+                    # blocks would depend on used environment (see NOTES for details):
+                    if cur_cols[0][1] in (int, float, decimal.Decimal, None):
                         if '|' in op_kind:
                             op_part1, op_part2 = op_kind.split('|')[:2]
                             test_sql = QRY_BODY + f" id {op_part1} ({v}) and id {op_part2} ({v})"
@@ -35837,6 +38006,11 @@ def test_1(act: Action):
                             test_sql = QRY_BODY + f" name between ({v}) and ({v}) {SQL_SCHEMA_SUFFIX}"
                         else:
                             test_sql = QRY_BODY + f" name {op_kind} ({v}) {SQL_SCHEMA_SUFFIX}"
+                    else:
+                        # Do NOT silently skip: this would shift ALL subsequent blocks and make their comparison meaningless.
+                        # Currently reached only if firebird-driver changes mapping of some SQL type (observed problem:
+                        # decfloat result columns were seen as decimal.Decimal on some machines and as int/float on others).
+                        skipped_due_to_unknown_type.add((k, str(cur_cols[0][1])))
 
                 if test_sql:
                     ps = cur.prepare(test_sql)
@@ -35844,8 +38018,8 @@ def test_1(act: Action):
                     plan_text = '\n'.join([replace_leading(s) for s in ps.detailed_plan.split('\n')])
                     ps.free()
                     actual_clean = act.clean_string(test_sql + '\n' + plan_text, act.substitutions)
-                    if n_actual_blocks >= len(expected_blocks) or actual_clean != expected_blocks[n_actual_blocks]:
-                        expected_clean = expected_blocks[n_actual_blocks] if n_actual_blocks < len(expected_blocks) else ''
+                    if n_actual_blocks - 1 >= len(expected_blocks) or actual_clean != expected_blocks[n_actual_blocks - 1]:
+                        expected_clean = expected_blocks[n_actual_blocks - 1] if n_actual_blocks - 1 < len(expected_blocks) else ''
                         failed_blocks.append((n_actual_blocks, k, op_kind, expected_clean, actual_clean))
                     n_actual_blocks += 1
 
@@ -35853,9 +38027,18 @@ def test_1(act: Action):
         #< for k,v in FUNC_MAP.items()
     #< with act.db.connect() as con
 
-    if failed_blocks or n_actual_blocks != len(expected_blocks):
+    if skipped_due_to_unknown_type:
+        pytest.fail(
+            'Blocks for following functions were NOT generated because result column type is unknown, so ordinal-based comparison '
+            'of blocks can not be performed: '
+            + '; '.join(f'{fn} -> {tp}' for fn, tp in sorted(skipped_due_to_unknown_type))
+            + ". Add this type to the appropriate tuple in the query generation loop and/or regenerate expected output.",
+            pytrace = False
+        )
+
+    if failed_blocks or n_actual_blocks - 1 != len(expected_blocks):
         report = [
-            f"Numbers of blocks: checked = {n_actual_blocks}, expected = {len(expected_blocks)}, FAILED = {len(failed_blocks)}."
+            f"Numbers of blocks: checked = {n_actual_blocks - 1}, expected = {len(expected_blocks)}, FAILED = {len(failed_blocks)}."
            ,"Only FAILED blocks are shown below: one ndiff() per each failed query."
            ,"Diff legend: '-' = line exists in EXPECTED output but is missed in ACTUAL one; '+' = excessive line in ACTUAL output."
            ,''
