@@ -103,7 +103,9 @@ def test_1(act: Action, tmpdir: Path, capsys):
         con_init.execute_immediate('insert into test values (2, 1000)')
         con_init.commit()
 
-    dsn = (act.vars['host'] or 'localhost') + '/' + act.vars['port'] + ':' + str(act.db.db_path)
+    act_host = act.host or 'localhost'
+    act_port = act.port or '3050'
+    dsn = f"{act_host}/{act_port}:{act.db.db_path}"
 
     con_x = act.db.connect()   # ordinary RC RECORD VERSION transaction
     con_y = act.db.connect()   # ordinary SNAPSHOT transaction (moves OIT/OST)
@@ -117,8 +119,14 @@ def test_1(act: Action, tmpdir: Path, capsys):
         # CHILD: two-phase transaction 'tx_snap_rw_2pc' => limbo without owner
         child_py = Path(tmpdir) / 'child_prepare.py'
         child_py.write_text(CHILD_CODE, encoding='utf-8')
-        p = subprocess.run([sys.executable, '-I', str(child_py), act.vars['driver-config'], dsn],
-                           capture_output=True, timeout=60)
+        child_cmd = [
+            sys.executable
+            ,'-I'
+            ,str(child_py)
+            ,act.vars['driver-config']
+            ,dsn
+        ]
+        p = subprocess.run(child_cmd, capture_output=True, timeout=60)
         assert p.returncode == 0, f'child process failed: rc={p.returncode}, err={p.stderr!r}'
         m = re.search(r'TX_NUMBER=(\d+)', p.stdout.decode('utf-8', 'replace'))
         assert m, f'child process did not report transaction number, out={p.stdout!r}'
