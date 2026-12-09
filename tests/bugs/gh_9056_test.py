@@ -48,11 +48,13 @@ import sys
 import subprocess
 from pathlib import Path
 
+import firebird.driver as fbd
+from firebird.driver import create_database
 import pytest
 from firebird.qa import *
 
 db = db_factory()
-act = python_act('db', substitutions=[('[ \t]+', ' ')])
+act = python_act('db', substitutions=[('[ \t]+', ' '), ('(-)?At block line: \\d+, col(umn)?: \\d+', 'At block line')])
 
 tmp_child_py  = temp_file('gh_9056_worker.py')
 tmp_child_log = temp_file('gh_9056_worker.log')
@@ -72,19 +74,25 @@ from firebird.driver import connect, DatabaseError
 host, port, main_db_path, restricted_alias, usr, pwd, lib = sys.argv[1:8]
 
 srv_nm = 'gh9056_srv'
-fbd.driver_config.register_server(srv_nm, f"""
-[{srv_nm}]
-host = {host}
-port = {port}
-fb_client_library = {lib}
-""")
+fbd.driver_config.register_server(
+    srv_nm
+    ,f"""
+        [{srv_nm}]
+        host = {host}
+        port = {port}
+        fb_client_library = {lib}
+    """
+)
 
 def reg_db(db_nm, db_value):
-    fbd.driver_config.register_database(db_nm, f"""
-[{db_nm}]
-server = {srv_nm}
-database = {db_value}
-""")
+    fbd.driver_config.register_database(
+        db_nm
+        ,f"""
+            [{db_nm}]
+            server = {srv_nm}
+            database = {db_value}
+        """
+    )
 
 def say(msg):
     # flush after each line: child may be killed at any point
@@ -117,14 +125,15 @@ else:
 # The bug itself: ESoE to restricted alias from remote session.
 # Before the fix it SUCCEEDED (leaking data from DB with RemoteAccess = false):
 esoe_sql = f"""
-execute block returns (x int) as
-begin
-  for execute statement 'select id from probe_t'
-      on external data source '{restricted_alias}'
-      as user '{usr}' password '{pwd}'
-      into :x do suspend;
-end
+    execute block returns (x int) as
+    begin
+      for execute statement 'select id from probe_t'
+          on external data source '{restricted_alias}'
+          as user '{usr}' password '{pwd}'
+          into :x do suspend;
+    end
 """
+
 try:
     rows = list(con.cursor().execute(esoe_sql))
     say('ESoE to restricted alias: SUCCESS (BUG: RemoteAccess bypassed), rows=' + str(rows))
@@ -141,26 +150,30 @@ os._exit(0)
 def test_1(act: Action, tmp_path: Path, tmp_child_py: Path, tmp_child_log: Path,
            store_config: ConfigManager, capsys):
 
-    import firebird.driver as fbd
-    from firebird.driver import create_database
-
     # 1. Create the restricted database BEFORE its per-database config exists,
     #    otherwise creation will be denied by RemoteAccess = false itself:
     restricted_path = tmp_path / 'gh_9056_restricted.fdb'
 
     srv_nm = 'gh9056_parent_srv'
     rdb_nm = 'gh9056_parent_rdb'
-    fbd.driver_config.register_server(srv_nm, f"""
-    [{srv_nm}]
-    host = {act.vars['host']}
-    port = {act.vars['port']}
-    fb_client_library = {act.vars['fbclient']}
-    """)
-    fbd.driver_config.register_database(rdb_nm, f"""
-    [{rdb_nm}]
-    server = {srv_nm}
-    database = {restricted_path}
-    """)
+
+    act_host = act.host
+    act_port = act.port or '3050'
+    fbd.driver_config.register_server(srv_nm,
+        f"""
+            [{srv_nm}]
+            host = {act_host}
+            port = {act_port}
+            fb_client_library = {act.vars['fbclient']}
+        """
+    )
+    fbd.driver_config.register_database(rdb_nm,
+        f"""
+            [{rdb_nm}]
+            server = {srv_nm}
+            database = {restricted_path}
+        """
+    )
     con = create_database(rdb_nm, user=act.db.user, password=act.db.password)
     con.execute_immediate('recreate table probe_t(id int)')
     con.commit()
@@ -171,11 +184,11 @@ def test_1(act: Action, tmp_path: Path, tmp_child_py: Path, tmp_child_log: Path,
     # 2. Temporarily append alias + per-database config to databases.conf
     #    (store_config restores original content on teardown):
     conf_addition = f"""
-{RESTRICTED_ALIAS} = {restricted_path.as_posix()}
-{{
-    RemoteAccess = false
-}}
-"""
+        {RESTRICTED_ALIAS} = {restricted_path.as_posix()}
+        {{
+            RemoteAccess = false
+        }}
+    """
     store_config.add('databases.conf', conf_addition)
 
     # 3. Run the child:
@@ -183,10 +196,17 @@ def test_1(act: Action, tmp_path: Path, tmp_child_py: Path, tmp_child_log: Path,
     tmp_child_log.unlink(missing_ok = True)
 
     cmd_child = [
-        sys.executable, '-X', 'utf8', str(tmp_child_py),
-        str(act.vars['host']), str(act.vars['port']),
-        str(act.db.db_path), RESTRICTED_ALIAS,
-        act.db.user, act.db.password, act.vars['fbclient']
+        sys.executable
+        ,'-X'
+        ,'utf8'
+        ,str(tmp_child_py)
+        ,act_host
+        ,act_port
+        ,str(act.db.db_path)
+        ,RESTRICTED_ALIAS
+        ,act.db.user
+        ,act.db.password
+        ,act.vars['fbclient']
     ]
     try:
         with open(tmp_child_log, 'w') as f:
