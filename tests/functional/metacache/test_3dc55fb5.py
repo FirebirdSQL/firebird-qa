@@ -53,7 +53,7 @@ import pytest
 from firebird.qa import *
 
 db = db_factory()
-act = python_act('db', substitutions=[('[ \t]+', ' ')])
+act = python_act('db', substitutions=[('[ \t]+', ' '), ('(-)?At line \\d+, column \\d+', 'At line')])
 
 tmp_child_py  = temp_file('gh_9296_worker.py')
 tmp_child_log = temp_file('gh_9296_worker.log')
@@ -82,8 +82,8 @@ CHILD_SOURCE = remove_excessive_leading_spaces(
 
         srv_nm, db_nm = 'gh9296_srv', 'gh9296_db'
         fbd.driver_config.register_server(
-            srv_nm,
-            f"""
+            srv_nm
+            ,f"""
                 [{srv_nm}]
                 host = {host}
                 port = {port}
@@ -92,8 +92,8 @@ CHILD_SOURCE = remove_excessive_leading_spaces(
         )
 
         fbd.driver_config.register_database(
-            db_nm,
-            f"""
+            db_nm
+            ,f"""
                 [{db_nm}]
                 server = {srv_nm}
                 database = {dbpath}
@@ -180,13 +180,15 @@ def test_1(act: Action, tmp_child_py: Path, tmp_child_log: Path, capsys):
     tmp_child_py.write_text(CHILD_SOURCE, encoding='utf-8')
     tmp_child_log.unlink(missing_ok = True)
 
+    act_host = act.host
+    act_port = act.port or '3050'
     cmd_child = [
         sys.executable
         ,'-X'
         ,'utf8'
         ,str(tmp_child_py)
-        ,str(act.vars['host'])
-        ,str(act.vars['port'])
+        ,act_host
+        ,act_port
         ,str(act.db.db_path)
         ,act.db.user
         ,act.db.password
