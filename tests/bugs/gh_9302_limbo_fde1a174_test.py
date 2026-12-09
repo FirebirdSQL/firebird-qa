@@ -74,8 +74,15 @@ def test_1(act: Action, tmpdir: Path):
 
     gfix = str(act.vars['gfix'])
     # build network DSN explicitly: existing tests use host/port vars, see gh_7823:
-    dsn = (act.vars['host'] or 'localhost') + '/' + act.vars['port'] + ':' + str(act.db.db_path)
-    cred = ['-user', act.db.user, '-password', act.db.password]
+    act_host = act.host or 'localhost'
+    act_port = act.port or '3050'
+    dsn = f"{act_host}/{act_port}:{act.db.db_path}"
+    cred = [
+        '-user'
+        ,act.db.user
+        ,'-password'
+        ,act.db.password
+    ]
 
     def run_gfix(extra_switches, stdin_data=''):
         cmd = [gfix] + extra_switches + cred
@@ -87,8 +94,14 @@ def test_1(act: Action, tmpdir: Path):
         # child process: prepare two-phase transaction and exit, leaving it in limbo
         child_py = Path(tmpdir) / 'child_prepare.py'
         child_py.write_text(CHILD_CODE, encoding='utf-8')
-        p = subprocess.run([sys.executable, '-I', str(child_py), act.vars['driver-config'], dsn],
-                           capture_output=True, timeout=60)
+        child_cmd = [
+            sys.executable
+            ,'-I'
+            ,str(child_py)
+            ,act.vars['driver-config']
+            ,dsn
+        ]
+        p = subprocess.run(child_cmd, capture_output=True, timeout=60)
         assert p.returncode == 0, f'child process failed: rc={p.returncode}, err={p.stderr!r}'
 
         rc, out = run_gfix(['-list', dsn])
@@ -98,7 +111,12 @@ def test_1(act: Action, tmpdir: Path):
         print('limbo transaction id:', limbo_id)
 
         # rollback it providing NO answer (EOF): must NOT be committed
-        rc, out = run_gfix(['-rollback', limbo_id, dsn], stdin_data='')
+        extra_switches = [
+            '-rollback'
+            ,limbo_id
+            ,dsn
+        ]
+        rc, out = run_gfix(extra_switches, stdin_data='')
         print(f'gfix -rollback rc={rc}, output={out!r}')
 
         assert 'unexpected end of input' in out.lower(), \
@@ -141,6 +159,11 @@ def test_1(act: Action, tmpdir: Path):
         # cleanup: rollback the limbo transaction with explicit answer (works on all builds)
         if limbo_id is not None:
             try:
-                run_gfix(['-rollback', limbo_id, dsn], stdin_data='R\n')
+                extra_switches = [
+                    '-rollback'
+                    ,limbo_id
+                    ,dsn
+                ]
+                run_gfix(extra_switches, stdin_data='R\n')
             except Exception:
                 pass
