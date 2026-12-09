@@ -49,7 +49,7 @@ test_script = """
     set term ;^
 """
 
-act = isql_act('db', test_script, substitutions = [('^((?!(SQLSTATE|sqltype|R\\s)).)*$', ''), ('[ \t]+', ' ')])
+act = isql_act('db', test_script, substitutions = [('^((?!(SQLSTATE|sqltype|^\\s*R\\s)).)*$', ''), ('[ \t]+', ' ')])
 
 expected_stdout = """
     01: sqltype: 448 VARYING Nullable scale: 0 subtype: 0 len: 50 charset: 0 SYSTEM.NONE
