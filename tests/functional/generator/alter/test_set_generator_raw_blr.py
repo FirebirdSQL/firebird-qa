@@ -111,17 +111,23 @@ def exec_raw_set_generator(con, gen_name: str, value: int, use_int64: bool = Tru
 host, port, dbpath, usr, pwd, lib = sys.argv[1:7]
 
 srv_nm, db_nm = 'rawblr_srv', 'rawblr_db'
-fbd.driver_config.register_server(srv_nm, f"""
-[{srv_nm}]
-host = {host}
-port = {port}
-fb_client_library = {lib}
-""")
-fbd.driver_config.register_database(db_nm, f"""
-[{db_nm}]
-server = {srv_nm}
-database = {dbpath}
-""")
+fbd.driver_config.register_server(
+    srv_nm
+    ,f"""
+        [{srv_nm}]
+        host = {host}
+        port = {port}
+        fb_client_library = {lib}
+    """
+)
+fbd.driver_config.register_database(
+    db_nm
+    ,f"""
+        [{db_nm}]
+        server = {srv_nm}
+        database = {dbpath}
+    """
+)
 
 def say(msg):
     print(msg, flush=True)
@@ -201,10 +207,19 @@ except Exception as exc:
 def test_1(act: Action, tmp_child_py: Path, tmp_child_log: Path, capsys):
     tmp_child_py.write_text(CHILD_SOURCE, encoding='utf-8')
 
+    act_host = act.host
+    act_port = act.port or '3050'
     cmd = [
-        sys.executable, '-X', 'utf8', str(tmp_child_py),
-        str(act.vars['host']), str(act.vars['port']), str(act.db.db_path),
-        act.db.user, act.db.password, str(act.vars['fbclient']),
+        sys.executable
+        ,'-X'
+        ,'utf8'
+        ,str(tmp_child_py)
+        ,act_host
+        ,act_port
+        ,str(act.db.db_path)
+        ,act.db.user
+        ,act.db.password
+        ,act.vars['fbclient']
     ]
 
     with open(tmp_child_log, 'w', encoding='utf-8') as f_log:
