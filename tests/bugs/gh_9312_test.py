@@ -70,17 +70,23 @@ from firebird.driver import connect, DatabaseError
 host, port, dbpath, usr, pwd, lib = sys.argv[1:7]
 
 srv_nm, db_nm = 'gh9312_srv', 'gh9312_db'
-fbd.driver_config.register_server(srv_nm, f"""
-[{srv_nm}]
-host = {host}
-port = {port}
-fb_client_library = {lib}
-""")
-fbd.driver_config.register_database(db_nm, f"""
-[{db_nm}]
-server = {srv_nm}
-database = {dbpath}
-""")
+fbd.driver_config.register_server(
+    srv_nm
+    ,f"""
+        [{srv_nm}]
+        host = {host}
+        port = {port}
+        fb_client_library = {lib}
+    """
+)
+fbd.driver_config.register_database(
+    db_nm
+    ,f"""
+        [{db_nm}]
+        server = {srv_nm}
+        database = {dbpath}
+    """
+)
 
 def say(msg):
     # flush after each line: child may crash or be killed at any point
@@ -92,12 +98,12 @@ say('attach: OK')
 # Recursive CTE that copies its FIRST column ('a', smallint) into another column
 # ('b', bigint): preparing this crashed the server before the fix (issue 9312).
 cte_sql = """
-with recursive t (a, b, lvl) as (
-    select cast(1 as smallint), cast(null as bigint), 0 from rdb$database
-    union all
-    select t.a, t.a, t.lvl + 1 from t where t.lvl < 3
-)
-select count(*) from t
+    with recursive t (a, b, lvl) as (
+        select cast(1 as smallint), cast(null as bigint), 0 from rdb$database
+        union all
+        select t.a, t.a, t.lvl + 1 from t where t.lvl < 3
+    )
+    select count(*) from t
 """
 
 try:
@@ -122,10 +128,19 @@ def test_1(act: Action, tmp_child_py: Path, tmp_child_log: Path, capsys):
     tmp_child_py.write_text(CHILD_SOURCE, encoding='utf-8')
     tmp_child_log.unlink(missing_ok = True)
 
+    act_host = act.host
+    act_port = act.port or '3050'
     cmd_child = [
-        sys.executable, '-X', 'utf8', str(tmp_child_py),
-        str(act.vars['host']), str(act.vars['port']),
-        str(act.db.db_path), act.db.user, act.db.password, act.vars['fbclient']
+        sys.executable
+        ,'-X'
+        ,'utf8'
+        ,str(tmp_child_py)
+        ,act_host
+        ,act_port
+        ,str(act.db.db_path)
+        ,act.db.user
+        ,act.db.password
+        ,act.vars['fbclient']
     ]
     try:
         with open(tmp_child_log, 'w') as f:
