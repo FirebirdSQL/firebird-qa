@@ -80,11 +80,13 @@ def test_1(act: Action, tmp_path: Path):
     if not act.vars['port']:
         pytest.skip('test requires network DSN with defined port')
 
-    host = act.vars['host'] or 'localhost'
     ts_file = tmp_path / 'ts_rel_src.dat'
     fbk_file = tmp_path / 'ts_rel.fbk'
     restored_file = tmp_path / 'ts_restore_rel.fdb'
-    restored_dsn = f'{host}/{act.vars["port"]}:{restored_file}'
+    
+    act_host = act.host or 'localhost'
+    act_port = act.port or '3050'
+    restored_dsn = f'{act_host}/{act_port}:{restored_file}'
 
     act.isql(switches=['-q'], input=f"""
         create tablespace {TS_NAME} file '{ts_file}';
@@ -105,11 +107,10 @@ def test_1(act: Action, tmp_path: Path):
     sub_dir.mkdir(exist_ok=True)
 
     # restore with RELATIVE tablespace name via NETWORK DSN
-    act.gbak(switches=['-c', str(fbk_file), restored_dsn, '-TS', TS_NAME, 'sub/ts_rel.dat'],
-             combine_output=True)
+    act.gbak(switches=['-c', str(fbk_file), restored_dsn, '-TS', TS_NAME, 'sub/ts_rel.dat'], combine_output=True)
     assert act.return_code == 0, \
         f'gbak -c with relative -TS name failed (old builds resolve the relative name ' \
-        f'against the host part of the DSN):\n{act.stdout}\n{act.stderr}'
+        f"against the {act_host}/{act_port} part of the DSN):\n{act.stdout}\n{act.stderr}"
     act.reset()
 
     # verify metadata and data of the restored database
