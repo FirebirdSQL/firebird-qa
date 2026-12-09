@@ -74,17 +74,23 @@ from firebird.driver import create_database
 host, port, dbpath, ts1, ts2, usr, pwd, lib = sys.argv[1:9]
 
 srv_nm, db_nm = 'ts2da_srv', 'ts2da_db'
-fbd.driver_config.register_server(srv_nm, f"""
-[{srv_nm}]
-host = {host}
-port = {port}
-fb_client_library = {lib}
-""")
-fbd.driver_config.register_database(db_nm, f"""
-[{db_nm}]
-server = {srv_nm}
-database = {dbpath}
-""")
+fbd.driver_config.register_server(
+    srv_nm
+    ,f"""
+        [{srv_nm}]
+        host = {host}
+        port = {port}
+        fb_client_library = {lib}
+    """
+)
+fbd.driver_config.register_database(
+    db_nm
+    ,f"""
+        [{db_nm}]
+        server = {srv_nm}
+        database = {dbpath}
+    """
+)
 
 def say(msg):
     # flush after each line: child may be killed at any point
@@ -149,11 +155,21 @@ def test_1(act: Action, tmp_path: Path, tmp_child_py: Path, tmp_child_log: Path,
     tmp_child_py.write_text(CHILD_SOURCE, encoding='utf-8')
     tmp_child_log.unlink(missing_ok = True)
 
+    act_host = act.host
+    act_port = act.port or '3050'
     cmd_child = [
-        sys.executable, '-X', 'utf8', str(tmp_child_py),
-        str(act.vars['host']), str(act.vars['port']),
-        str(throwaway_db), str(ts1_file), str(ts2_file),
-        act.db.user, act.db.password, act.vars['fbclient']
+        sys.executable
+        ,'-X'
+        ,'utf8'
+        ,str(tmp_child_py)
+        ,act_host
+        ,act_port
+        ,str(throwaway_db)
+        ,str(ts1_file)
+        ,str(ts2_file)
+        ,act.db.user
+        ,act.db.password
+        ,act.vars['fbclient']
     ]
     try:
         with open(tmp_child_log, 'w') as f:
