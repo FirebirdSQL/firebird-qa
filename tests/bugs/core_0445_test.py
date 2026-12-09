@@ -13,9 +13,11 @@ DESCRIPTION:
       read as the keyword;
     * a string literal such as 'COUNT' or 'DATE' was refused, and 'NULL' or 'USER' in an
       INSERT was compiled to a null or to CURRENT_USER instead of the text.
-    Test preprocesses one embedded-SQL C file with gpre in dialect 3, against the test
+    Test preprocesses one embedded-SQL C file with gpre, against the test
     database, and checks that gpre reports no error, that the C strings reach the
     generated code untouched, and that the two literals are compiled as text.
+    It runs gpre twice: with -sql_dialect 3, and with no switch, where gpre takes dialect 3
+    from the database as in the report.
     Nothing is compiled or run: the test needs gpre, not a C compiler.
     Two statements that already work are kept as controls: a column and a table that share
     the quoted name "ORDER", the table qualified after the column has been read.
@@ -95,30 +97,40 @@ def test_1(act: Action, tmp_epp: Path, tmp_c: Path, capsys):
     c_strings = '\n'.join(f'    s = "{w}";' for w in C_STRINGS)
     tmp_epp.write_text(EPP_TEXT.format(dsn=dsn, c_strings=c_strings))
 
-    # A confused gpre can repeat one error forever, so don't wait on it for long.
-    result = subprocess.run([str(gpre), '-c', '-n', '-sql_dialect', '3',
-                             '-user', act.db.user, '-password', act.db.password,
-                             str(tmp_epp), str(tmp_c)],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
-    for line in result.stdout.splitlines():
-        if '(E)' in line:
-            # "(E) <file>:<line>: <message>" - keep the message only
-            print('gpre error:', re.sub(r'.*\(E\)\s*\S+:\d+:\s*', '', line))
-    print('gpre exit code:', result.returncode)
+    # Once with -sql_dialect 3, once with no switch, where gpre takes dialect 3 from the
+    # database - the way the issue was reported.
+    expected = ''
+    for mode, switch in (('-sql_dialect 3', ['-sql_dialect', '3']), ('dialect of the database', [])):
+        print(f'gpre with {mode}')
+        if tmp_c.exists():
+            tmp_c.unlink()
+        # A confused gpre can repeat one error forever, so don't wait on it for long.
+        result = subprocess.run([str(gpre), '-c', '-n'] + switch +
+                                ['-user', act.db.user, '-password', act.db.password,
+                                 str(tmp_epp), str(tmp_c)],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+        for line in result.stdout.splitlines():
+            if '(E)' in line:
+                # "(E) <file>:<line>: <message>" - keep the message only
+                print('gpre error:', re.sub(r'.*\(E\)\s*\S+:\d+:\s*', '', line))
+        print('gpre exit code:', result.returncode)
 
-    generated = tmp_c.read_text() if tmp_c.exists() else ''
-    for w in C_STRINGS:
-        print(f'C string "{w}":', 'kept' if f's = "{w}";' in generated else 'missing')
-    for w in ['NULL', 'USER']:
-        print(f"literal '{w}':", 'text' if blr_text(w) in generated else 'not text')
+        generated = tmp_c.read_text() if tmp_c.exists() else ''
+        for w in C_STRINGS:
+            print(f'C string "{w}":', 'kept' if f's = "{w}";' in generated else 'missing')
+        for w in ['NULL', 'USER']:
+            print(f"literal '{w}':", 'text' if blr_text(w) in generated else 'not text')
 
-    act.expected_stdout = """
-        gpre exit code: 0
-    """ + ''.join(f"""
-        C string "{w}": kept
-    """ for w in C_STRINGS) + """
-        literal 'NULL': text
-        literal 'USER': text
-    """
+        expected += f"""
+            gpre with {mode}
+            gpre exit code: 0
+        """ + ''.join(f"""
+            C string "{w}": kept
+        """ for w in C_STRINGS) + """
+            literal 'NULL': text
+            literal 'USER': text
+        """
+
+    act.expected_stdout = expected
     act.stdout = capsys.readouterr().out
     assert act.clean_stdout == act.clean_expected_stdout
