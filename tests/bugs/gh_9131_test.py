@@ -75,14 +75,12 @@ import pytest
 from firebird.qa import *
 from firebird.driver import driver_config, create_database, NetProtocol
 
-
 ###########################
 ###   S E T T I N G S   ###
 ###########################
 
 # How many times we create databases (and evaluate client-side CPU burn).
 # Must be ODD and within 7...31 (per general QA perf-test requirements).
-#N_MEASURES = 21
 N_MEASURES = 11
 
 # Client-side CPU burn: number of SHA-512 evaluations of 32 KB buffer.
@@ -96,7 +94,6 @@ HASH_BUF_SIZE = 32768
 # (i.e. FAIL on builds where 8bffdd is missing), set this to ~0.85 on
 # Windows: pre-8bffdd builds demonstrate M/D ~ 0.95 ... 1.00, post-fix
 # ~ 0.63 ... 0.78 (see NOTES).
-#MAX_RATIO = -1
 MAX_RATIO = 0.85
 
 #############################################
@@ -169,9 +166,8 @@ def test_1(act: Action, tmp_fdb: Path, capsys, request):
     # empty, _connect_helper() builds DSN as 'inet://<path>' with no host and
     # port, and the connection is routed not to the instance being tested but
     # by fbclient fallback rules (XNET / default port).
-    srv_cfg.host.value = act.vars['host'] or 'localhost'
-    if act.vars['port']:
-        srv_cfg.port.value = str(act.vars['port'])
+    srv_cfg.host.value = act.host or 'localhost'
+    srv_cfg.port.value = act.port or '3050'
 
     db_cfg_name = 'tmp_gh_9131_create'
     db_cfg_object = driver_config.register_database(name = db_cfg_name)
