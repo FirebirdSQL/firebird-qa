@@ -11,8 +11,10 @@ DESCRIPTION:
     so the engine passes the values in the described types.
 JIRA:        CORE-5478
 NOTES:
-    Confirmed bug on 6.0.0.2561-fbf44296b7: "Data type unknown" for both statements with a CAST.
-    Checked on 6.0.0.2561 with the fix (andrevanzuydam/tina4-phoenix, fix/parameter-types-in-expressions).
+    Confirmed bug on 6.0.0.2561-991799369b: "Data type unknown" for both statements with a CAST.
+    Checked on 6.0.0.2561-991799369b with the fix for this issue applied.
+    The last two statements must keep the types they have without the fix: a CASE with a typed
+    branch keeps its own type, and a named parameter takes its type from its later use.
 """
 
 import pytest
@@ -32,6 +34,8 @@ test_script = """
     -- the reporter's statement: both parameters must be VARCHAR(255)
     select id from test_inference where value1 = cast(case when 1 = 1 then ? else ? end as varchar(255));
     select cast(iif(id = 1, ?, ?) as integer) from test_inference;
+    select cast(case when 1 = 1 then ? else value1 end as integer) from test_inference;
+    select id from test_inference where cast(case when 1 = 1 then :a else :a end as varchar(10)) = 'x' and id = :a;
     set sqlda_display off;
     set planonly;
 
@@ -56,6 +60,10 @@ expected_stdout = """
     01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
     01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
     02: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
+    01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
+    01: sqltype: 448 VARYING Nullable scale: 0 subtype: 0 len: 50 charset: 0 SYSTEM.NONE
+    01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
+    01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
     01: sqltype: 496 LONG Nullable scale: 0 subtype: 0 len: 4
     R 1
 """
