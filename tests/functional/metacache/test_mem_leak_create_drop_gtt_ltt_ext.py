@@ -46,6 +46,7 @@ NOTES:
            External table cycles leak LINEARLY ~608 B/cycle even on builds with the fix.
            These are SEPARATE issues NOT covered by PR #9383.
            Thresholds for them are set above the residuals so the checks stay green while still catching any significant worsening.
+           See https://github.com/FirebirdSQL/firebird/pull/9383#issuecomment-7652167709
            ::: WAITING FOR FIX :::
     [12.12.2026] pzotov
         Checked on 6.0.0.2572-7a442f3 ; 6.0.0.2535-6a681e6 (SS/CS)
