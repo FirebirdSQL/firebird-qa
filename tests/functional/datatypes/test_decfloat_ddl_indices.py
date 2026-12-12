@@ -8,6 +8,14 @@ JIRA:        CORE-5535
 DESCRIPTION:
   See  doc/sql.extensions/README.data_types
 FBTEST:      functional.datatypes.decfloat_ddl_indices
+NOTES:
+    [08.12.2026]
+    Changed for #9420: CREATE INDEX in 6.x refuses an expression or condition that depends on the session
+    (https://github.com/FirebirdSQL/firebird/issues/9420). DECFLOAT arithmetic rounds in the session's mode
+    (SET DECFLOAT ROUND), so 6.x refuses test_computed1 (the sum of f1..f16) and test_computed2 (computed column
+    fff, the same sum). Bail is turned off around these two statements; 4.x/5.x still create them, 6.x expects
+    the two refusals. The 16-column index test_compound on the DECFLOAT columns is created on every version,
+    and the inserted row is checked the same way.
 """
 
 import pytest
@@ -88,6 +96,8 @@ test_script = """
       ,f15
       ,f16
     );
+    -- 6.x refuses the next two indices (#9420), so don't stop the script there
+    set bail off;
     create index test_computed1 on test computed by (
        f1
       + f2
@@ -107,6 +117,7 @@ test_script = """
       + f16
     );
     create index test_computed2 on test computed by (fff);
+    set bail on;
     commit;
 
     insert into test default values;
@@ -115,7 +126,7 @@ test_script = """
 
 act = isql_act('db', test_script)
 
-expected_stdout = """
+expected_stdout_5x = """
     F1                               1.239999999999999999999955600000000E+1023
     F2                              -1.239999999999999999999955600000000E+1022
     F3                               1.239999999999999999999955600000000E+1022
@@ -135,8 +146,19 @@ expected_stdout = """
     FFF                              1.115999999999999999999960040000000E+1023
 """
 
+expected_stdout_6x = """
+    Statement failed, SQLSTATE = 42000
+    unsuccessful metadata update
+    -CREATE INDEX "PUBLIC"."TEST_COMPUTED1" failed
+    -Expression or condition of index "PUBLIC"."TEST_COMPUTED1" depends on the session (SET DECFLOAT ROUND)
+    Statement failed, SQLSTATE = 42000
+    unsuccessful metadata update
+    -CREATE INDEX "PUBLIC"."TEST_COMPUTED2" failed
+    -Expression or condition of index "PUBLIC"."TEST_COMPUTED2" depends on the session (SET DECFLOAT ROUND)
+""" + expected_stdout_5x
+
 @pytest.mark.version('>=4.0')
 def test_1(act: Action):
-    act.expected_stdout = expected_stdout
-    act.execute()
+    act.expected_stdout = expected_stdout_5x if act.is_version('<6') else expected_stdout_6x
+    act.execute(combine_output = True)
     assert act.clean_stdout == act.clean_expected_stdout

@@ -18,6 +18,11 @@ NOTES:
         Separated expected output for FB major versions prior/since 6.x.
         No substitutions are used to suppress schema and quotes. Discussed with dimitr, 24.06.2025 12:39.
         Checked on 6.0.0.863; 5.0.3.1668.
+    [08.12.2026]
+        Changed for #9420: CREATE INDEX in 6.x refuses an expression or condition that depends on the session
+        (https://github.com/FirebirdSQL/firebird/issues/9420). The 'date' pass used "where f01 = current_date";
+        it now uses date '01.01.2020'. The random dates are in 2000-2002, so 10 rows still match.
+        The refusal itself is checked in tests/bugs/gh_9420_test.py.
 """
 
 import pytest
@@ -37,7 +42,7 @@ def run_ddl_dml(act, capsys, dtype, v_chk, v_max, use_rand = True):
         idx_partial_name = f'test_f01_{dtype.split()[0]}_partial'.upper()
         idx_common_name = f'test_f02_{dtype.split()[0]}_common'.upper()
         if dtype =='date':
-            v_chk = 'current_date'
+            v_chk = "date '01.01.2020'"
             insert_sttm = f"insert into test(id, f01) select row_number()over(), iif(mod(row_number()over(), 100) = 0, {v_chk}, dateadd(rand()*1000 day to date '01.01.2000')) from rdb$types,rdb$types rows 1000"
         elif dtype == 'time with time zone':
             v_chk = "time '11:11:11.111 Indian/Cocos'"
