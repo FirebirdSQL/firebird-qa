@@ -42,7 +42,7 @@ NOTES:
            - confirmed bug on `6.0.0.2526-8b95a94` (`rsa_sign_hash_bad_salt`: ~+2,900 KiB/step, `rsa_verify_hash_bad_salt`:
              ~+2,300 KiB/step for 1,500 calls/step).
     [12.12.2026] pzotov
-        Checked on 6.0.0.2565-b798e2f.
+        Checked on 6.0.0.2565; 5.0.5.2029; 4.0.8.3365
 """
 
 import base64
@@ -265,7 +265,7 @@ def _measure_rss_leak(con, cur, fb_srv, label, sql_call, params, expected_ret):
 
 @pytest.mark.perf_measure
 @pytest.mark.ai
-@pytest.mark.version('>=4.0')
+@pytest.mark.version('>=4.0.8')
 def test_1(act: Action, capsys):
     with act.db.connect() as con:
         cur = con.cursor()
