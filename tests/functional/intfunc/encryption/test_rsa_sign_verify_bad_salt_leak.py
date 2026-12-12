@@ -30,7 +30,7 @@ NOTES:
         2. Confirmed leak on 6.0.0.2550-54936f7 (build without fix) and on older snapshots, see
            functional.intfunc.encryption.test_crypt_b64_rsa_memory_leak (its NOTES contain measured RSS growth numbers).
     [12.12.2026] pzotov
-        Checked on 6.0.0.2565-b798e2f.
+        Checked on 6.0.0.2565; 5.0.5.2029; 4.0.8.3365
 """
 
 from statistics import median
@@ -137,7 +137,7 @@ def _measure_rss_leak(con, cur, fb_srv, label, sql_call, params, expected_ret):
 
 @pytest.mark.perf_measure
 @pytest.mark.ai
-@pytest.mark.version('>=6.0')
+@pytest.mark.version('>=4.0.8')
 def test_1(act: Action, capsys):
     with act.db.connect() as con:
         cur = con.cursor()
