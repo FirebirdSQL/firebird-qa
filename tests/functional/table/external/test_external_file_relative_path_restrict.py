@@ -32,6 +32,8 @@ NOTES:
            `external_file_access_allowed_test.py` and `external_file_access_denied_test.py`, so `firebird.conf` can remain
            `ExternalFileAccess = None`.
         3. Confirmed bug on 6.0.0.2532-4163256 (w/o fix) and verified passing on 6.0.0.2535-6a681e6 (with fix).
+    [12.12.2026] pzotov
+        Checked on 6.0.0.2572-7a442f3.
 """
 
 import locale
