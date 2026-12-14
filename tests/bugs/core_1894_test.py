@@ -4,8 +4,6 @@
 ID:          issue-2325
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/2325
 TITLE:       Circular dependencies between computed fields crash the engine
-DESCRIPTION:
-JIRA:        CORE-1894
 NOTES:
     [05.03.2026] pzotov
         Adjusted expected output (changed since #b38046e1, 'Encapsulation of metadata cache'; 24.02.26 17:31 +0000).
