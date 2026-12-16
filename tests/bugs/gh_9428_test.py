@@ -23,6 +23,7 @@ NOTES:
     
     Confirmed bug on 6.0.0.2561-52d10d4 (connection crashes on the overflowing literal).
     Checked on 6.0.0.2572-7a442f3 (fix present, both statements work).
+    Checked on 6.0.0.2575; 5.0.5.2029; 4.0.8.3365.
 """
 
 import pytest
@@ -35,7 +36,7 @@ act = python_act('db')
 # so the overflow starts at N >= 29; we use N = 40:
 N_FRAC_ZEROS = 40
 
-@pytest.mark.version('>=6.0')
+@pytest.mark.version('>=4.0.8')
 def test_1(act: Action, capsys):
 
     with act.db.connect(charset = 'utf8') as con:
