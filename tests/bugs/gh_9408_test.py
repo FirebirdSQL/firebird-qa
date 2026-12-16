@@ -49,7 +49,7 @@ OVERRIDING_MISSING_MSG = "OVERRIDING clause should be used"
 OVERRIDING_SYS_INVALID_MSG = "OVERRIDING SYSTEM VALUE can be used only"
 
 @pytest.mark.ai
-@pytest.mark.version('>=4.0')
+@pytest.mark.version('>=5.0.5')
 def test_1(act: Action, capsys):
 
     with act.db.connect() as con:
