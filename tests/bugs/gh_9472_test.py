@@ -1,8 +1,8 @@
 #coding:utf-8
 
 """
-ID:          issue-MMMM
-ISSUE:       https://github.com/FirebirdSQL/firebird/issues/MMMM
+ID:          issue-9472
+ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9472
 TITLE:       TYPE clause after another clause on the same column loses the column's character set
 DESCRIPTION:
     In a UTF8 database a column with no character set of its own uses UTF8. When one ALTER TABLE
