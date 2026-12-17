@@ -1,8 +1,8 @@
 #coding:utf-8
 
 """
-ID:          issue-NNNN
-ISSUE:       https://github.com/FirebirdSQL/firebird/issues/NNNN
+ID:          issue-9471
+ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9471
 TITLE:       ALTER TABLE that renames a column and changes its type in one statement crashes the server
 DESCRIPTION:
     The second clause names the column by its new name. Since commit 11dec10f9f (the fix for #7924),
