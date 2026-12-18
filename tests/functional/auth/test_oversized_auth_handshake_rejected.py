@@ -13,11 +13,13 @@ DESCRIPTION:
       and adds a 10 seconds INET timeout for active authentication handshakes.
     This test performs a real wire-level handshake with the server: it sends a syntactically valid op_connect packet
     (CNCT clumplets with a login of a non-existing user, plugin name/list and multi-part SRP specific data), receives
-    op_cond_accept and then sends an op_cont_auth whose p_data field is MAX_DPB_SIZE + 1 bytes long. On a patched build
-    the oversized field is rejected during XDR decoding and the server breaks the connection: no response packet is
-    delivered, the client observes EOF/reset. On a build without the fix the oversized data is accepted, decoded and
-    passed to the authentication plugins, which finish with the usual failure response (op_response with isc_login
-    error), i.e. unlimited attacker-controlled data is processed.
+    op_cond_accept and then sends an op_cont_auth whose p_data field is MAX_DPB_SIZE + 1 bytes long.
+
+    On a build without the fix the oversized data is accepted, decoded and passed to the authentication plugins, which
+    finish with the usual failure response, i.e. unlimited attacker-controlled data is processed.
+    On a patched build the oversized field is rejected during XDR decoding and the server breaks the connection:
+    no response packet is delivered, the client observes EOF/reset.
+
     After the handshake attempt the test verifies that the server is fully functional: normal authenticated connection
     and queries work as usual.
 NOTES:
@@ -37,10 +39,10 @@ NOTES:
     3. NOT checked here: the 8 MB total handshake cap could not be triggered from a client because the plugin chain
        ends the handshake after a few AUTH_CONTINUE rounds; the 10 seconds handshake timeout did not fire in the
        classic-server topology on either of the checked builds (idle handshake connection stayed open > 40 s on both),
-       so the timeout part apparently applies only to the listener select loop of the superserver. See probe session of
-       2026-12-16.
+       so the timeout part apparently applies only to the listener select loop of the superserver.
     Confirmed bug on 6.0.0.2575-8605300 (build w/o fix: server accepts the 1 MB + 1 field, answers op_response/isc_login)
     Checked on 6.0.0.2595-844ef52 (build with the fix: connection is broken without any response).
+    Final check on 6.0.0.2596-b51b003: the test passes. 
 """
 
 import socket
@@ -120,6 +122,7 @@ def recv_exact(sock: socket.socket, n: int) -> bytes:
         buf += chunk
     return buf
 
+@pytest.mark.ai
 @pytest.mark.version('>=3.0')
 def test_1(act: Action, capsys):
 
