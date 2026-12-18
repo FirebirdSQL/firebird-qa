@@ -1,8 +1,8 @@
 #coding:utf-8
 
 """
-ID:          issue-NNNN
-ISSUE:       https://github.com/FirebirdSQL/firebird/issues/NNNN
+ID:          issue-9474
+ISSUE:       https://github.com/FirebirdSQL/firebird/pull/9474
 TITLE:       A prepared ALTER TABLE that failed once says the table doesn't exist on every later execution
 DESCRIPTION:
     A DDL statement keeps the relation it saved during an execution, and a flag saying it was saved,
