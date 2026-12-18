@@ -39,7 +39,7 @@ USER user
 RUN \
 	cd /qa-run && \
 	pipx ensurepath && \
-	pipx install --preinstall pytest-md-report --preinstall pytest-timeout --include-deps firebird-qa
+	pipx install --preinstall 'pytest<9' --preinstall pytest-md-report --preinstall pytest-timeout --include-deps firebird-qa
 
 ENV PATH=/opt/firebird/bin:/home/user/.local/bin:$PATH
 ENV TERMINFO_DIRS=/lib/terminfo
