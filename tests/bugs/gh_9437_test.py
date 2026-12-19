@@ -32,7 +32,7 @@ act = python_act('db')
 MAX_FORMAT_LEN = 255
 
 @pytest.mark.ai
-@pytest.mark.version('>=5.0.5')
+@pytest.mark.version('>=6.0.0')
 def test_1(act: Action, capsys):
 
     with act.db.connect() as con:
