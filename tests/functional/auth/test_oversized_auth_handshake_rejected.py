@@ -42,7 +42,22 @@ NOTES:
        so the timeout part apparently applies only to the listener select loop of the superserver.
     Confirmed bug on 6.0.0.2575-8605300 (build w/o fix: server accepts the 1 MB + 1 field, answers op_response/isc_login)
     Checked on 6.0.0.2595-844ef52 (build with the fix: connection is broken without any response).
-    Final check on 6.0.0.2596-b51b003: the test passes. 
+
+    [20.12.2026] pzotov
+    1. False "missing handshake limit" on classic was diagnosed and fixed HERE (the test itself was wrong, the engine
+       behaviour is identical on both server architectures). The drain of the server accept packet initially stopped after
+       p_acpt_authenticated, leaving the trailing p_acpt_keys CSTRING unread. That CSTRING is the LAST field of every
+       op_cond_accept / op_accept_data packet (xdr_protocol() in src/remote/protocol.cpp), so its 4-byte length field
+       (0x00000000 - the key set is empty until wire crypt is negotiated) always stayed in the client receive queue. When
+       the oversized op_cont_auth was sent, the immediate recv(4) could pick these stale bytes up and take them for a
+       reply opcode - op_void = 0, i.e. exactly the false "server replied with response opcode 0" that was observed on
+       classic. Whether it happened was a race: Windows TCP discards already-queued bytes when an RST arrives, so the test
+       passed whenever the server managed to reset the connection BEFORE the first recv() (superserver breaks it in ~10 ms)
+       and failed otherwise (classic needs ~100 ms because the connection is served by a per-attachment fb_inet_server
+       process). Probe with the accept packet drained fully, p_acpt_keys included, proved that the oversized p_data is
+       rejected and the connection is reset with NO response bytes on BOTH superserver and classic of the same build; a
+       normal-sized op_cont_auth gets op_response (isc_login) on both.
+    2. Checked on 6.0.0.2606-9fb41e4: superserver and classic both pass after the fix.
 """
 
 import socket
@@ -144,8 +159,13 @@ def test_1(act: Action, capsys):
         assert op in (OP_ACCEPT_DATA, OP_COND_ACCEPT), \
             f'Expected accept opcode {OP_ACCEPT_DATA}/{OP_COND_ACCEPT}, got {op}'
 
-        # drain the rest of the accept packet: p_acpt_data + p_acpt_plugin (CSTRINGs),
-        # then read p_acpt_authenticated (4 bytes); trailing p_acpt_keys CSTRING is not needed here
+        # drain the rest of the accept packet COMPLETELY: p_acpt_data + p_acpt_plugin (CSTRINGs), then
+        # p_acpt_authenticated (4 bytes), then the trailing p_acpt_keys CSTRING. The latter is the LAST field of
+        # every op_cond_accept / op_accept_data packet (see xdr_protocol() in src/remote/protocol.cpp); leaving it
+        # unread keeps at least its 4-byte length field in the client receive queue, and these stale bytes would be
+        # taken below for a reply opcode (op_void = 0 for an empty key set). Which outcome is then observed depends
+        # on a race with the server connection reset: RST discards already-queued bytes on Windows, so a fast
+        # (superserver) reset hides the stale data while a slower (classic) one does not.
         authenticated = None
         for field in range(3):
             field_head = recv_exact(sock, 4)
@@ -155,6 +175,8 @@ def test_1(act: Action, capsys):
             else:
                 authenticated = struct.unpack('>i', field_head)[0]
         assert authenticated == 0, f'Handshake must not complete for a non-existing user (authenticated={authenticated})'
+        keys_len = struct.unpack('>I', recv_exact(sock, 4))[0]      # p_acpt_keys CSTRING length
+        recv_exact(sock, keys_len + (4 - keys_len % 4) % 4)
 
         # attack: op_cont_auth with p_data = MAX_DPB_SIZE + 1 bytes - the XDR decoder of a patched build
         # must reject such a field and break the connection WITHOUT any response packet.
