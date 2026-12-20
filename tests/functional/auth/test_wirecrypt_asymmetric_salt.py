@@ -47,12 +47,18 @@ NOTES:
     On 6.0.0.2596-b51b003 (build without the commits) parts 1 and 2 fail ('C' marker only), part 3 passes.
     Checked on 6.0.0.2600-63ce53d: parts 1 and 2 show ':Ca' marker, part 3 shows no 'C' marker. 
 """
-
+import os
 import ctypes
 
 import pytest
 from firebird.qa import *
 from firebird.driver import driver_config, connect, get_api, NetProtocol
+
+for v in ('ISC_USER','ISC_PASSWORD'):
+    try:
+        del os.environ[ v ]
+    except KeyError as e:
+        pass
 
 # isc_info_firebird_version / isc_info_end (src/include/firebird/impl/inf_pub.h)
 ISC_INFO_FIREBIRD_VERSION = 103
@@ -124,7 +130,7 @@ def test_1(act: Action, capsys):
         if wc_conf:
             db_cfg.config.value = wc_conf
 
-        with connect(db_cfg_name) as con:
+        with connect(db_cfg_name, user = act.db.user, password = act.db.password) as con:
             wire_strings = get_wire_version_strings(con)
             results[wc_name] = wire_strings[-1]
             print(f'client WireCrypt = {wc_name}: last version info string = {wire_strings[-1]!r}')
