@@ -10,9 +10,16 @@ NOTES:
         Separated expected output for FB major versions prior/since 6.x.
         No substitutions are used to suppress schema and quotes. Discussed with dimitr, 24.06.2025 12:39.
         Checked on 6.0.0.876; 5.0.3.1668; 4.0.6.3214; 3.0.13.33813.
-    [23.04.2026] pzotov
+    [20.12.2026] pzotov
         Adjusted expected output (changed since #8995).
-        Checked on 6.0.0.1914-67e1176, 5.0.5.1817-d2d8d89.
+        NOTE: output for 3x and 4x remains the same, with excessive `Filter` after top-level select:
+            Select Expression
+            ....-> Filter <<<<<<<<<<<<<<<<<<<<<<<<<<< [ ! ]
+            ........-> Nested Loop Join (outer)
+            ............-> Filter
+        (because #8995 fixed ony 5x and 6x; noted by dimitr, 19.12.2026).
+
+        6.0.0.2606; 5.0.5.2061; 4.0.8.3391; 3.0.15.33929
 """
 from firebird.driver import DatabaseError
 
@@ -101,6 +108,31 @@ def test_1(act: Action, capsys):
                 if ps:
                     ps.free()
 
+    expected_stdout_4x = """
+        Select Expression
+        ....-> Filter
+        ........-> Nested Loop Join (outer)
+        ............-> Filter
+        ................-> Table "RR" as "V R" Access By ID
+        ....................-> Bitmap
+        ........................-> Index "RR_ID" Range Scan (upper bound: 1/1)
+        ............-> Filter
+        ................-> Table "RF" as "V RF" Access By ID
+        ....................-> Bitmap
+        ........................-> Index "RF_REL_NAME" Range Scan (full match)
+        Select Expression
+        ....-> Filter
+        ........-> Nested Loop Join (outer)
+        ............-> Filter
+        ................-> Table "RR" as "D R" Access By ID
+        ....................-> Bitmap
+        ........................-> Index "RR_ID" Range Scan (upper bound: 1/1)
+        ............-> Filter
+        ................-> Table "RF" as "D RF" Access By ID
+        ....................-> Bitmap
+        ........................-> Index "RF_REL_NAME" Range Scan (full match)
+    """
+
     expected_stdout_5x = """
         Select Expression
         ....-> Nested Loop Join (outer)
@@ -149,6 +181,6 @@ def test_1(act: Action, capsys):
         ........................-> Index "PUBLIC"."RF_REL_NAME" Range Scan (full match)
     """
     
-    act.expected_stdout = expected_stdout_5x if act.is_version('<6') else expected_stdout_6x
+    act.expected_stdout = expected_stdout_4x if act.is_version('<5') else expected_stdout_5x if act.is_version('<6') else expected_stdout_6x
     act.stdout = capsys.readouterr().out
     assert act.clean_stdout == act.clean_expected_stdout
