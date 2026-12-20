@@ -13,6 +13,10 @@ NOTES:
         Added example from https://github.com/FirebirdSQL/firebird/issues/9173#issuecomment-5927083279
         Confirmed problem (natural reads instead of indexed) on 6.0.0.2204-2d20c77; 5.0.5.1903-14bfcdf.
         Checked on 6.0.0.2208-6515630; 5.0.5.1906-db21868.
+    [20.12.2026] pzotov
+        Adjusted min-version: it must be not less than 5.0.0, see initial ticket for partial indices:
+        https://github.com/FirebirdSQL/firebird/pull/7257
+        Checked on 6.0.0.2606; 5.0.5.2061.
 """
 
 import pytest
@@ -117,7 +121,7 @@ test_script = """
 substitutions = [('[ \t]+', ' ')]
 act = isql_act('db', test_script, substitutions = substitutions)
 
-@pytest.mark.version('>=4')
+@pytest.mark.version('>=5.0.0')
 def test_1(act: Action):
 
     expected_out = """
