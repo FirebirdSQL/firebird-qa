@@ -7,7 +7,8 @@ TITLE:       Request synchronization error with SUSPEND inside two exceptions ha
 DESCRIPTION:
     A handler that suspends must return its rows when the same block also has a later WHEN ANY (test_1).
     EXIT, LEAVE, CONTINUE and RETURN in such a handler must do their job too, and an error
-    raised after them must still find its handler (test_2).
+    raised after them must still find its handler. The same goes for a handler with a nested block
+    that handled its own error, and for a handler that raises to an outer block (test_2).
 JIRA:        CORE-3410
 NOTES:
     Without the fix 3.0.14, 4.0.7 and 5.0.4 raise 'request synchronization error',
@@ -256,6 +257,43 @@ test_script_2 = """
         end
     end
     ^
+    create procedure sp_nested_block as
+    begin
+        begin
+            exception exc_a;
+            when exception exc_a do
+            begin
+                begin
+                    exception exc_b;
+                    when any do
+                        insert into log (msg) values ('nested: inner handler');
+                end
+                insert into log (msg) values ('nested: rest of the handler');
+                exit;
+            end
+            when any do
+                insert into log (msg) values ('nested: any');
+        end
+        insert into log (msg) values ('nested: after the block');
+    end
+    ^
+    create procedure sp_raise as
+    begin
+        begin
+            begin
+                exception exc_a;
+                when exception exc_a do
+                    exception exc_b;
+                when any do
+                    insert into log (msg) values ('raise: any');
+            end
+            insert into log (msg) values ('raise: inside');
+            when exception exc_b do
+                insert into log (msg) values ('raise: outer handler');
+        end
+        insert into log (msg) values ('raise: end');
+    end
+    ^
     create function fn_return returns int as
     begin
         begin
@@ -275,6 +313,8 @@ test_script_2 = """
     execute procedure sp_leave;
     execute procedure sp_continue;
     execute procedure sp_next_error;
+    execute procedure sp_nested_block;
+    execute procedure sp_raise;
     select fn_return() as fn_result from rdb$database;
     select msg from log order by id;
 """
@@ -290,6 +330,10 @@ expected_stdout_2 = """
     MSG continue: handler
     MSG continue: after the loop
     MSG next error: handled
+    MSG nested: inner handler
+    MSG nested: rest of the handler
+    MSG raise: outer handler
+    MSG raise: end
 """
 
 @pytest.mark.version('>=6.0')
