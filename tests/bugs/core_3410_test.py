@@ -5,7 +5,9 @@ ID:          issue-1323
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/1323
 TITLE:       Request synchronization error with SUSPEND inside two exceptions handling blocks (specific and common)
 DESCRIPTION:
-    A handler that suspends must return its rows when the same block also has a later WHEN ANY.
+    A handler that suspends must return its rows when the same block also has a later WHEN ANY (test_1).
+    EXIT, LEAVE, CONTINUE and RETURN in such a handler must do their job too, and an error
+    raised after them must still find its handler (test_2).
 JIRA:        CORE-3410
 NOTES:
     Without the fix 3.0.14, 4.0.7 and 5.0.4 raise 'request synchronization error',
@@ -166,3 +168,132 @@ def test_1(act: Action):
     act.expected_stdout = expected_stdout
     act.execute(combine_output = True)
     assert act.clean_stdout == act.clean_expected_stdout
+
+
+test_script_2 = """
+    set list on;
+    create exception exc_a 'a';
+    create exception exc_b 'b';
+    create table log (id int generated always as identity, msg varchar(30));
+    create table src (id int);
+    commit;
+    insert into src values (1);
+    insert into src values (2);
+    commit;
+
+    set term ^;
+    create procedure sp_exit as
+    begin
+        begin
+            exception exc_a;
+            when exception exc_a do
+            begin
+                insert into log (msg) values ('exit: handler');
+                exit;
+            end
+            when any do
+                insert into log (msg) values ('exit: any');
+        end
+        insert into log (msg) values ('exit: after the block');
+    end
+    ^
+    create procedure sp_leave as
+        declare id int;
+    begin
+        for select id from src order by id into :id do
+        begin
+            begin
+                exception exc_a;
+                when exception exc_a do
+                begin
+                    insert into log (msg) values ('leave: handler');
+                    leave;
+                end
+                when any do
+                    insert into log (msg) values ('leave: any');
+            end
+            insert into log (msg) values ('leave: after the block');
+        end
+        insert into log (msg) values ('leave: after the loop');
+    end
+    ^
+    create procedure sp_continue as
+        declare id int;
+    begin
+        for select id from src order by id into :id do
+        begin
+            begin
+                exception exc_a;
+                when exception exc_a do
+                begin
+                    insert into log (msg) values ('continue: handler');
+                    continue;
+                end
+                when any do
+                    insert into log (msg) values ('continue: any');
+            end
+            insert into log (msg) values ('continue: after the block');
+        end
+        insert into log (msg) values ('continue: after the loop');
+    end
+    ^
+    create procedure sp_next_error as
+        declare id int;
+    begin
+        for select id from src where id = 1 into :id do
+        begin
+            exception exc_a;
+            when exception exc_a do
+                leave;
+            when any do
+            begin
+            end
+        end
+        begin
+            exception exc_b;
+            when any do
+                insert into log (msg) values ('next error: handled');
+        end
+    end
+    ^
+    create function fn_return returns int as
+    begin
+        begin
+            exception exc_a;
+            when exception exc_a do
+                return 1;
+            when any do
+                insert into log (msg) values ('return: any');
+        end
+        return 2;
+    end
+    ^
+    set term ;^
+    commit;
+
+    execute procedure sp_exit;
+    execute procedure sp_leave;
+    execute procedure sp_continue;
+    execute procedure sp_next_error;
+    select fn_return() as fn_result from rdb$database;
+    select msg from log order by id;
+"""
+
+act_2 = isql_act('db', test_script_2, substitutions = [('[ \t]+', ' ')])
+
+expected_stdout_2 = """
+    FN_RESULT 1
+    MSG exit: handler
+    MSG leave: handler
+    MSG leave: after the loop
+    MSG continue: handler
+    MSG continue: handler
+    MSG continue: after the loop
+    MSG next error: handled
+"""
+
+@pytest.mark.version('>=6.0')
+def test_2(act_2: Action):
+    act_2.expected_stdout = expected_stdout_2
+    act_2.execute(combine_output = True)
+    assert act_2.clean_stdout == act_2.clean_expected_stdout
