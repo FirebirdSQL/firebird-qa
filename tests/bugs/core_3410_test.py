@@ -9,8 +9,10 @@ DESCRIPTION:
     EXIT, LEAVE, CONTINUE and RETURN in such a handler must do their job too, and an error
     raised after them must still find its handler. The same goes for a handler with a nested block
     that handled its own error, and for a handler that raises to an outer block (test_2).
+    A nested block like that inside an autonomous transaction must not crash the server (test_3).
 JIRA:        CORE-3410
 NOTES:
+    ::: NB ::: test_3 crashes the server on builds without the fix (3.0.14, 4.0.7, 5.0.4 and 6.0.0.2610).
     Without the fix 3.0.14, 4.0.7 and 5.0.4 raise 'request synchronization error',
     and 6.0.0.2610 (ab8ca77) returns no rows and no error.
     WHEN ANY also runs after a handler that doesn't suspend (see #3643): that is not checked here.
@@ -341,3 +343,58 @@ def test_2(act_2: Action):
     act_2.expected_stdout = expected_stdout_2
     act_2.execute(combine_output = True)
     assert act_2.clean_stdout == act_2.clean_expected_stdout
+
+
+test_script_3 = """
+    set list on;
+    create exception exc_a 'a';
+    create exception exc_b 'b';
+    create table log (id int generated always as identity, msg varchar(30));
+    commit;
+
+    set term ^;
+    create procedure sp_autonomous as
+    begin
+        begin
+            exception exc_a;
+            when exception exc_a do
+            begin
+                in autonomous transaction do
+                begin
+                    begin
+                        exception exc_b;
+                        when any do
+                            insert into log (msg) values ('inner handler');
+                    end
+                    insert into log (msg) values ('rest of the transaction');
+                end
+                insert into log (msg) values ('rest of the handler');
+            end
+            when any do
+                insert into log (msg) values ('any');
+        end
+        insert into log (msg) values ('after the block');
+    end
+    ^
+    set term ;^
+    commit;
+
+    execute procedure sp_autonomous;
+    commit;
+    select msg from log order by id;
+"""
+
+act_3 = isql_act('db', test_script_3, substitutions = [('[ \t]+', ' ')])
+
+expected_stdout_3 = """
+    MSG inner handler
+    MSG rest of the transaction
+    MSG rest of the handler
+    MSG after the block
+"""
+
+@pytest.mark.version('>=6.0')
+def test_3(act_3: Action):
+    act_3.expected_stdout = expected_stdout_3
+    act_3.execute(combine_output = True)
+    assert act_3.clean_stdout == act_3.clean_expected_stdout
