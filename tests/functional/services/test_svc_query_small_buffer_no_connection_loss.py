@@ -33,6 +33,7 @@ NOTES:
     INET/inet_error record; server process itself survives (connection-thread level failure).
     Checked on 6.0.0.2542-5d98ffc (fix present, SS): all queries complete successfully, each returns isc_info_truncated
     marker.
+    Fix was backported into 5.0.5.2023-3109d0e, commit: 2fe8d191 (10-dec-2026).
 """
 
 import ctypes
@@ -70,7 +71,7 @@ isc_info_truncated = 2
 
 ISC_STATUS_ARRAY = ctypes.c_longlong * 20
 
-@pytest.mark.version('>=4')
+@pytest.mark.version('>=5.0.5')
 @pytest.mark.ai
 def test_1(act: Action, tmp_path):
 
