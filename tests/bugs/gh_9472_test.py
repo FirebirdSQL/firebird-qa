@@ -13,6 +13,7 @@ DESCRIPTION:
 NOTES:
     Confirmed on 3.0.14, 4.0.7 and 5.0.4 (character set becomes NONE, the INSERT fails) and on
     6.0.0.SNAPSHOT_BUILD-b84db08316 (the ALTER fails).
+    Fixed for 6.0 by PR 9479 and for 5.0 by PR 9480; 3.0 and 4.0 keep the bug, so the test starts at 5.0.
 """
 
 import pytest
@@ -43,7 +44,7 @@ expected_stdout = """
     V éé
 """
 
-@pytest.mark.version('>=3.0')
+@pytest.mark.version('>=5.0')
 def test_1(act: Action):
     act.expected_stdout = expected_stdout
     act.execute(combine_output = True)
