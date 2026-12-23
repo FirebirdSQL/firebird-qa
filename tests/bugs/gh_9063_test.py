@@ -11,6 +11,13 @@ NOTES:
     Test verifies that there is no difference in results returning by queries that uses DISTINCT vs GROUP BY.
     Confirmed bug on 6.0.0.2009; 5.0.5.1833.
     Checked on 6.0.0.2012; 5.0.5.1837.
+    [23.12.2026] dyemanov
+    Query 1001 (see the postfix for #9063) checks that ORDER BY remains applied on top of the semi-join when
+    DISTINCT is used together with IN converted into a semi-join. Before the fix the unique-sort hoisted above
+    the semi-join destroyed the ORDER BY ordering and rows were issued in the second stream (id) order.
+    Confirmed bug on 6.0.0.2614 before commit 2a7b9f5421 and on 5.0.5.2067 before commit 59b180bd30
+    (with SubQueryConversion = true).
+    Checked on 6.0.0.2614-2a7b9f5421; 5.0.5.2067-59b180bd30.
 """
 from firebird.driver import DatabaseError, driver_config, connect
 
@@ -120,6 +127,32 @@ init_script = """
 
     alter table employee_project add foreign key (emp_no) references employee (emp_no);
     alter table employee_project add foreign key (proj_id) references project (proj_id);
+
+    recreate table test_users (id integer not null, lastname varchar(20));
+    recreate table test_members (id integer not null, user_id integer);
+    commit;
+
+    insert into test_users (id, lastname) values (1, 'six');
+    insert into test_users (id, lastname) values (2, 'nine');
+    insert into test_users (id, lastname) values (3, 'two');
+    insert into test_users (id, lastname) values (4, 'three');
+    insert into test_users (id, lastname) values (5, 'ten');
+    insert into test_users (id, lastname) values (6, 'eight');
+    insert into test_users (id, lastname) values (7, 'five');
+    insert into test_users (id, lastname) values (8, 'one');
+    insert into test_users (id, lastname) values (9, 'four');
+    insert into test_users (id, lastname) values (10, 'seven');
+
+    insert into test_members (id, user_id) values (1, 1);
+    insert into test_members (id, user_id) values (2, 2);
+    insert into test_members (id, user_id) values (3, 3);
+    insert into test_members (id, user_id) values (4, 4);
+    insert into test_members (id, user_id) values (5, 5);
+    insert into test_members (id, user_id) values (6, 6);
+    insert into test_members (id, user_id) values (7, 7);
+    insert into test_members (id, user_id) values (8, 8);
+    insert into test_members (id, user_id) values (9, 9);
+    insert into test_members (id, user_id) values (10, 10);
     commit;
 """
 db = db_factory(init = init_script)
@@ -147,6 +180,18 @@ query_map = {
                 ;
               """
              ,'Based on test from the ticket. NO records must be issued.'
+           ),
+    1001 : (
+              """
+                select distinct u.id, u.lastname
+                from test_users u
+                join test_members m1 on m1.user_id = u.id
+                where m1.id in (select m2.id from test_members m2)
+                order by 2, 1
+                ;
+              """
+             ,'Rows must be issued ordered by lastname and id (see the postfix for #9063).'
+             ,'rows'
            )
 }
 
@@ -169,6 +214,7 @@ def test_1(act: Action, capsys):
         cur = con.cursor()
         for q_idx, q_tuple in query_map.items():
             test_sql, qry_comment = q_tuple[:2]
+            print_rows = len(q_tuple) > 2 and q_tuple[2] == 'rows'
             print(q_idx)
             print(test_sql)
             print(qry_comment)
@@ -177,16 +223,36 @@ def test_1(act: Action, capsys):
                 cur.execute(ps)
                 ccol=cur.description
                 for r in cur:
-                    for i in range(0,len(ccol)):
-                        print( 'UNEXPECTED ' + ccol[i][0],':', r[i])
+                    if print_rows:
+                        print(*r)
+                    else:
+                        for i in range(0,len(ccol)):
+                            print( 'UNEXPECTED ' + ccol[i][0],':', r[i])
             except DatabaseError as e:
                 print(e.__str__())
                 print(e.gds_codes)
+
+    expected_rows_1001 = """
+        6 eight
+        7 five
+        9 four
+        2 nine
+        8 one
+        10 seven
+        1 six
+        5 ten
+        4 three
+        3 two
+    """
 
     act.expected_stdout = f"""
         1000
         {query_map[1000][0]}
         {query_map[1000][1]}
+        1001
+        {query_map[1001][0]}
+        {query_map[1001][1]}
+        {expected_rows_1001}
     """
     act.stdout = capsys.readouterr().out
     assert act.clean_stdout == act.clean_expected_stdout
