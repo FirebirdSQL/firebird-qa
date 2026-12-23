@@ -142,7 +142,7 @@ def recv_exact(sock: socket.socket, n: int) -> bytes:
 def test_1(act: Action, capsys):
 
     host = act.host if act.host else 'localhost'
-    port = int(act.port)
+    port = int(act.port or 3050)
 
     sock = socket.create_connection((host, port), timeout=10)
     try:
