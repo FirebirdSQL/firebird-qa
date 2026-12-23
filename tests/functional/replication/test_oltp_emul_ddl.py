@@ -115,7 +115,8 @@ def cleanup_folder(p):
 
 #--------------------------------------------
 
-def reset_replication(act_db_main, act_db_repl, db_main_file, db_repl_file):
+def reset_replication(act_db_main, act_db_repl, db_main_file, db_repl_file, cleanup_repl_dirs = True):
+
     out_reset = ''
     failed_shutdown_db_map = {} # K = 'db_main', 'db_repl'; V = error that occurred when we attempted to change DB state to full shutdown (if it occurred)
 
@@ -126,8 +127,8 @@ def reset_replication(act_db_main, act_db_repl, db_main_file, db_repl_file):
         # It will return '.' rather than full path+filename.
 
         repl_root_path = Path(db_main_file).parent
-        repl_jrn_sub_dir = repl_settings['journal_sub_dir']
-        repl_arc_sub_dir = repl_settings['archive_sub_dir']
+        repl_jrn_sub_dir = Path(db_main_file).with_suffix('.journal')
+        repl_arc_sub_dir = Path(db_main_file).with_suffix('.archive')
 
         for f in (db_main_file, db_repl_file):
             # Method db.drop() changes LINGER to 0, issues 'delete from mon$att' with suppressing exceptions
@@ -145,15 +146,16 @@ def reset_replication(act_db_main, act_db_repl, db_main_file, db_repl_file):
                 failed_shutdown_db_map[ f ] = e.__str__()
 
 
-        # Clean folders repl_journal and repl_archive: remove all files from there.
-        # NOTE: test must NOT raise unrecoverable error if some of files in these folders can not be deleted.
-        # Rather, this must be displayed as diff and test must be considered as just failed.
-        for p in (repl_jrn_sub_dir,repl_arc_sub_dir):
-            
-            remained_files = cleanup_folder(repl_root_path/p)
+        if cleanup_repl_dirs:
+            # Clean folders repl_journal and repl_archive: remove all files from there.
+            # NOTE: test must NOT raise unrecoverable error if some of files in these folders can not be deleted.
+            # Rather, this must be displayed as diff and test must be considered as just failed.
+            for p in (repl_jrn_sub_dir,repl_arc_sub_dir):
+                
+                remained_files = cleanup_folder(repl_root_path/p)
 
-            if remained_files:
-                out_reset += '\n'.join( (f"Directory '{str(repl_root_path/p)}' remains non-empty. Could not delete file(s):", '\n'.join(remained_files)) )
+                if remained_files:
+                    out_reset += '\n'.join( (f"Directory '{str(repl_root_path/p)}' remains non-empty. Could not delete file(s):", '\n'.join(remained_files)) )
 
     # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
     # xxx  r e c r e a t e     d b _ m a i n     a n d     d b _ r e p l  xxx

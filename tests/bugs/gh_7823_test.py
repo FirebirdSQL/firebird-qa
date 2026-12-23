@@ -36,8 +36,10 @@ def test_1(act: Action, tmp_isql: Path, tmp_clnt: Path, tmp_sql: Path, tmp_log: 
     shutil.copy2(Path(act.vars['bin-dir'],'isql.exe'), tmp_isql)
     shutil.copy2(Path(act.vars['bin-dir'],'fbclient.dll'), tmp_clnt)
 
-    #cmd_isql = [str(tmp_isql), act.db.dsn, '-user', act.db.user, '-pas', act.db.password, '-i', str(tmp_sql)]
-    cmd_isql = [str(tmp_isql), act.vars['host']+'/'+act.vars['port']+':'+str(act.db.db_path), '-user', act.db.user, '-pas', act.db.password, '-i', str(tmp_sql)]
+    # 09.12.2026, suggested by Anton Zuev, Redbase: if port not specified in firebird.conf then use default:
+    dsn_port = act.port or '3050'
+    cmd_isql = [str(tmp_isql), ''.join( (act.host, '/', dsn_port, ':', str(act.db.db_path) ) ), '-user', act.db.user, '-pas', act.db.password, '-i', str(tmp_sql)]
+
     cmd_line = ' '.join(cmd_isql)
     sql_text = f"""
         -- {cmd_line}
@@ -51,7 +53,7 @@ def test_1(act: Action, tmp_isql: Path, tmp_clnt: Path, tmp_sql: Path, tmp_log: 
 
     with open(tmp_log, 'w') as f:
         subprocess.run( cmd_isql, stdout = f, stderr = subprocess.STDOUT)
-    
+
     with open(tmp_log, 'r') as f:
         for line in f:
             print(line)

@@ -42,16 +42,17 @@ NOTES:
     aborts ("Exiting before completion due to errors") BEFORE processing of that record. This
     happens both on 6.0.0.2446 and 6.0.0.2447. Once this format check will be fixed, it worth to
     add here checks for 'restoring tablespace ...' verbose line and for the msg 438 error.
-
-    Confirmed problem on 6.0.0.2446-0b6d977.
-    Checked on 6.0.0.2447-77d8185.
+    Confirmed problem on 6.0.0.2446-0b6d977. Checked on 6.0.0.2447-77d8185.
 
     [2026.11.13] pzotov
     Adjusted check #1: https://github.com/FirebirdSQL/firebird/commit/14e1466a2ccaece9e12ac7100fbc8f3ab2a4ad55
     ("Move write_tablespaces() before write_relations() in backup") changed the place where lines about
     tablespaces appear in the 'gbak -b -v' output: now they are issued BEFORE 'gbak:writing tables'
     rather than after 'gbak:writing packages'.
-    Checked on 6.0.0.2459-353c99c (includes 14e1466) and 6.0.0.2455 (does not include it).
+
+    [2026.11.19] Zuev, [2026.11.30] pzotov
+    This test is bye-to-byte identical to `tests/functional/tablespace/test_gbak_ts_messages.py` which has been deleted.
+    Checked on 6.0.0.2524-d7d8bf9.
 """
 
 import re

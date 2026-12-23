@@ -52,14 +52,13 @@ TPC_ALIAS = 'tmp_gh_9017_tpc'
 TPC_BLOCK_SIZE = 65536       # ~8180 transactions per TIP cache block (8 bytes per txn)
 BURST_TXNS = 11400           # safely crosses FIRST block boundary, stops inside block #1
 
-db = db_factory(filename = 'gh_9017_tpc.fdb', do_not_create = True)
+db = db_factory(filename = 'gh_9017_tpc.fdb')
 act = python_act('db')
 
 @pytest.mark.ai
 @pytest.mark.disabled_in_forks
 @pytest.mark.version('>=4.0')
 def test_1(act: Action, store_config: ConfigManager, capsys):
-
     if act.vars['server-arch'].lower() != 'classic':
         pytest.skip('Applies only to Classic')
 
@@ -106,6 +105,7 @@ def test_1(act: Action, store_config: ConfigManager, capsys):
 
     con_a = None
     try:
+        act.db.drop()
         # (0) create DB via alias: per-database config is applied server-side
         with create_database(db_cfg_name, user = act.db.user, password = act.db.password) as con:
             cur = con.cursor()
