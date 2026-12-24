@@ -12,9 +12,11 @@ FBTEST:      bugs.core_1842
 import pytest
 from firebird.qa import *
 
+# The DATE default must fail only when it's evaluated: USER is accepted when the table is created
+# on every version, while a constant such as 0 is refused there from 6.0 on (Firebird issue 1497).
 init_script = """create table tb_date (
     tb_date_id integer not null primary key,
-    f_date date default 0);
+    f_date date default user);
 commit;"""
 
 db = db_factory(init=init_script)
