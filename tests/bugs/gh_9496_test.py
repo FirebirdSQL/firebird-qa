@@ -1,8 +1,8 @@
 #coding:utf-8
 
 """
-ID:          functional.metacache.drop_table_page_leak
-ISSUE:       https://github.com/FirebirdSQL/firebird/issues/NNNN
+ID:          issue-9496
+ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9496
 TITLE:       DROP TABLE doesn't free the table's pages: the database file grows with every create/fill/drop cycle
 DESCRIPTION:
     A table of 20000 rows is created, filled and dropped, ten times. Before the shared metadata cache the
