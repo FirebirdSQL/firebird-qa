@@ -5,17 +5,19 @@ ID:          issue-5629
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/5629
 TITLE:       OVERLAY with binary blob - data corruption
 DESCRIPTION:
-    OVERLAY read its blob arguments with a descriptor that is only set once the first result is
-    made. On the first call it was still empty, so a binary blob was read through the
-    binary-to-text filter and every byte came back as '.', and a text blob in another character
-    set wasn't transliterated into the result's. Later rows were right, so the first row of every
-    query was wrong. Each result below is compared in full with the same value built from
-    SUBSTRING and ||, on the first row, on every row, and in a single-row query.
-JIRA:        CORE-5356
+    OVERLAY read its blob arguments with a descriptor that is only set once the first result is made.
+    On the first call it was still empty, so a binary blob was read through the binary-to-text filter and every byte came back
+    as '.', and a text blob in another character set wasn't transliterated into the result's.
+    Later rows were right, so the first row of every query was wrong.
+    Each result below is compared in full with the same value built from SUBSTRING and ||, on the first row, on every row,
+    and in a single-row query.
 NOTES:
-    Confirmed bug on 6.0.0.SNAPSHOT_BUILD-b84db08316: the first row of each binary case differs, the
-    charset case returns the ISO8859_1 bytes untransliterated (10 bytes instead of 12).
-    Checked on 6.0.0.SNAPSHOT_BUILD with the fix.
+    [26.12.2026] pzotov
+    Test was suggested by Andre van Zuydam (andrevanzuydam), see: https://github.com/FirebirdSQL/firebird-qa/pull/67
+    Minor changes were added here (changed format of DESCRIPTION lines, blob column renaming).
+    Confirmed bug on 6.0.0.2614-e7dd21d: the first row of each binary case differs, the charset case returns the ISO8859_1 bytes
+    untransliterated (10 bytes instead of 12) raising SQLSTATE = 22000 Malformed string.
+    Checked on 6.0.0.2619-4d1a8c6.
 """
 
 import pytest
@@ -25,7 +27,7 @@ db = db_factory(charset = 'utf8')
 
 test_script = """
     set list on;
-    create table users (id int, prava blob sub_type binary);
+    create table users (id int, access_mask blob sub_type binary);
     commit;
     set term ^;
     execute block as
@@ -45,17 +47,17 @@ test_script = """
     commit;
 
     -- the issue's query: the first row read every byte as '.'
-    select id, crypt_hash(overlay(prava placing ascii_char(1) from 200 for 1) using sha256)
-             = crypt_hash(substring(prava from 1 for 199) || ascii_char(1) || substring(prava from 201) using sha256) as same_as_concat
+    select id, crypt_hash(overlay(access_mask placing ascii_char(1) from 200 for 1) using sha256)
+             = crypt_hash(substring(access_mask from 1 for 199) || ascii_char(1) || substring(access_mask from 201) using sha256) as same_as_concat
     from users order by id;
 
-    select octet_length(overlay(prava placing ascii_char(1) from 200 for 1)) as first_row_length,
-           ascii_val(overlay(prava placing ascii_char(1) from 200 for 1)) as first_row_first_byte
+    select octet_length(overlay(access_mask placing ascii_char(1) from 200 for 1)) as first_row_length,
+           ascii_val(overlay(access_mask placing ascii_char(1) from 200 for 1)) as first_row_first_byte
     from users where id = 1;
 
     -- a binary blob as the value placed
-    select crypt_hash(overlay(prava placing cast(x'0303' as blob sub_type binary) from 1 for 2) using sha256)
-         = crypt_hash(x'0303' || substring(prava from 3) using sha256) as binary_placing_same
+    select crypt_hash(overlay(access_mask placing cast(x'0303' as blob sub_type binary) from 1 for 2) using sha256)
+         = crypt_hash(x'0303' || substring(access_mask from 3) using sha256) as binary_placing_same
     from users where id = 1;
 
     -- a text blob in another character set, transliterated on the first row too
