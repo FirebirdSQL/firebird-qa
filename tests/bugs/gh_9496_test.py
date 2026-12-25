@@ -5,20 +5,25 @@ ID:          issue-9496
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9496
 TITLE:       DROP TABLE doesn't free the table's pages: the database file grows with every create/fill/drop cycle
 DESCRIPTION:
-    A table of 20000 rows is created, filled and dropped, ten times. Before the shared metadata cache the
-    pages of each dropped table are reused by the next one, so the database ends at the size it had after the
-    first cycle. Test compares MON$DATABASE.MON$PAGES after the first and after the tenth cycle; up to 150
-    pages (one such table) are allowed for the growth of the system tables, 5.0.4 grows by 24.
+    A table of 20000 rows is created, filled and dropped, ten times in one attachment. Two more attachments
+    follow that only read: the pages of a dropped table are freed once a later attachment opens the database
+    and every transaction that saw the drop has ended. Then another ten cycles, in a new attachment, must
+    reuse those pages. Test compares MON$DATABASE.MON$PAGES after the first ten cycles and after the second
+    ten; up to 150 pages (one such table) are allowed for the growth of the system tables.
 NOTES:
-    Confirmed on 6.0.0.2610 (ab8ca77377): 465 pages after one cycle, 1907 after ten, and gfix -v -full
-    reports 1394 orphan pages. Same at cbc687dbe7 (merge of branch 'metacache'); at its parent 5a65d481da
-    and on 5.0.4 the file doesn't grow and gfix reports none.
+    Confirmed on 6.0.0.2610 (ab8ca77377) and at 370a178c83: the second ten cycles grow the database from
+    1843 to 3443 pages, the RDB$PAGES rows of the dropped tables are erased but their pages are never freed,
+    and gfix -v -full reports them as orphans. Same at cbc687dbe7 (merge of branch 'metacache'); at its
+    parent 5a65d481da and on 5.0.4 the file doesn't grow and gfix reports none.
 """
 
+import re
 import pytest
 from firebird.qa import *
 
 db = db_factory()
+
+act = python_act('db')
 
 CYCLE = """
     create table t (id int, pad varchar(200));
@@ -40,27 +45,27 @@ CYCLE = """
     commit;
 """
 
-test_script = f"""
+PAGES = """
     set list on;
-    create table k (i int);
-    commit;
-    {CYCLE}
-    create global temporary table pages_after_1 (n bigint) on commit preserve rows;
-    commit;
-    insert into pages_after_1 select mon$pages from mon$database;
-    {CYCLE * 9}
-    select iif(d.mon$pages - p.n <= 150, 'not grown', 'grew by ' || (d.mon$pages - p.n) || ' pages') as file_size
-    from mon$database d cross join pages_after_1 p;
+    select mon$pages as pages from mon$database;
 """
 
-act = isql_act('db', test_script, substitutions = [('[ \t]+', ' ')])
-
-expected_stdout = """
-    FILE_SIZE not grown
-"""
+def pages_after(act: Action, script: str) -> int:
+    act.reset()
+    act.isql(switches = ['-q'], input = script + PAGES, combine_output = True)
+    found = re.search(r'PAGES\s+(\d+)', act.stdout)
+    assert found, act.stdout
+    return int(found.group(1))
 
 @pytest.mark.version('>=3.0')
 def test_1(act: Action):
-    act.expected_stdout = expected_stdout
-    act.execute(combine_output = True)
+    first = pages_after(act, CYCLE * 10)
+    pages_after(act, '')
+    pages_after(act, '')
+    second = pages_after(act, CYCLE * 10)
+
+    growth = second - first
+    act.reset()
+    act.expected_stdout = 'not grown'
+    act.stdout = 'not grown' if growth <= 150 else f'grew by {growth} pages'
     assert act.clean_stdout == act.clean_expected_stdout
