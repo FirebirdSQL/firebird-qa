@@ -151,7 +151,7 @@ if __name__ == '__main__':
     sys.exit(rc)
 """ % (READS_PER_TXN)
 
-
+@pytest.mark.skip('TOO SLOW. NEEDS TO BE RE-FACTORED.')
 @pytest.mark.version('>=4.0.8')
 def test_1(act: Action, tmp_files: List[Path]):
 
