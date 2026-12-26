@@ -8,9 +8,9 @@ DESCRIPTION:
     TIP cache (TPC) stores transaction states and commit numbers in shared memory blocks, one file per block of
     TipCacheBlockSize / sizeof(CommitNumber) transactions (~8180 transactions per block when TipCacheBlockSize = 65536, see
     firebird.conf template).
-    Per bug gh-9017 (fixed by PR #9264, commit 2452420), in Classic/SuperClassic the last process that used a TIP cache status
-    block UNLINKED its backing file on detach (TipCache::StatusBlockData::clear()), so any NEW attachment silently re-created
-    that block ZEROED. Zeroed block means CN_ACTIVE for every transaction stored in it, hence:
+    Per bug gh-9017 (fixed by PR #9264, commit 2452420). In Classic/SuperClassic the last process that used a TIP cache status
+    block unlinked its backing file on detach. Any NEW attachment then silently re-created that block ZEROED. A zeroed block
+    means CN_ACTIVE for every transaction stored in it, hence:
         * hard-committed transactions were seen as ACTIVE by new attachments =>
           false "update conflict with concurrent update" / deadlock errors;
         * committed data became invisible for new snapshot attachments (MVCC violation).
@@ -23,10 +23,10 @@ DESCRIPTION:
         3. attachment B commits ~11400 autonomous transactions (burst safely crosses the FIRST block boundary, so transactions
            land in TPC block #1), then detaches;
         4. attachment C commits UPDATE of the row -> 'updated_C', then detaches (its transaction also belongs to block #1);
-        5. fresh attachment D must see committed 'updated_C' (on buggy build it sees stale 'original' because block #1 was
-           re-created zeroed);
-        6. fresh attachment E (separate isql process) re-updates the row: must succeed silently (on buggy build it fails with
-           "deadlock / update conflicts with concurrent update / concurrent transaction number is <N>" -- the exact error
+        5. fresh attachment D must see committed 'updated_C' (on an unfixed build it sees stale 'original' because block #1
+           was re-created zeroed);
+        6. fresh attachment E (separate isql process) re-updates the row: must succeed silently (on an unfixed build it fails
+           with "deadlock / update conflicts with concurrent update / concurrent transaction number is <N>" -- the exact error
            that was reported in gh-9017);
         7. fresh attachment F must see 'updated_E'.
     Test asserts CORRECT (fixed) behavior on all steps and runs on any server mode: on Classic and SuperClassic it fails against
