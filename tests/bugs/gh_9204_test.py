@@ -22,7 +22,7 @@ DESCRIPTION:
         * fb_feature_named_parameters reported via fb_info_features.
     Inside PSQL code ':name' remains a reference to a variable / parameter, so old scripts are not affected.
 
-    This test checks via firebird-driver: the feature flag; input metadata (count, names, merged VARCHAR length 40 for a
+    This test examines via firebird-driver: the feature flag; input metadata (count, names, merged VARCHAR length 40 for a
     parameter used with varchar(10) and varchar(40) columns); single binding of a parameter that occurs twice; FIRST :n;
     EXECUTE BLOCK and USING headers; and error cases (mixing ':' with '?', unknown data type, incompatible data types).
     On builds WITHOUT the commit every statement with ':name' fails to prepare: the DSQL parser treats ':name' as a column
