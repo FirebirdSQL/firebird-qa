@@ -42,7 +42,7 @@ act = python_act('db')
 NEST_DEPTH = 30000
 
 @pytest.mark.ai
-@pytest.mark.version('>=3.0.15')
+@pytest.mark.version('>=4.0.8')
 def test_1(act: Action, capsys):
 
     with act.db.connect(charset = 'NONE') as con:
