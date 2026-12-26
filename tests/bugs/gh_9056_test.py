@@ -8,26 +8,24 @@ DESCRIPTION:
     Database with per-database config 'RemoteAccess = false' can not be attached by remote (INET) clients - direct remote attach
     is rejected with "no permission for remote access to database <name>" (isc_no_priv, SQLSTATE 28000).
 
-    However, BEFORE the fix this restriction could be BYPASSED via Execute Statement on External data source (ESoE):
-    IscConnection::attach() (module for nested server-side connections) inserted EMPTY isc_dpb_address_path into the DPB of the
-    nested attachment. That empty clumplet is needed to prevent nested attach from being routed via remote/loopback providers, but
-    as a side effect it made dpb_remote_address empty, so the RemoteAccess check (see src/jrd/jrd.cpp, create_attachment())
-    silently PASSED for the nested connection - despite the real client was remote. Thus content of restricted database became
-    readable from remote session (security leak).
+    However, BEFORE the fix this restriction could be BYPASSED via Execute Statement on External data source (ESoE). The module
+    that makes nested server-side connections inserted an EMPTY isc_dpb_address_path into the DPB of the nested attachment. That
+    made the RemoteAccess check silently PASS for the nested connection, although the real client was remote. Thus content of the
+    restricted database became readable from a remote session (security leak).
 
     FIX_COMMIT:  https://github.com/FirebirdSQL/firebird/commit/30783bf8d260575731f8fcd766e1e6bdf0e06a96
-    Fix ("more conservative"): IscConnection::attach() now passes the REAL att_address_path of the current attachment into
-    isc_dpb_address_path of the nested DPB. Empty address path is inserted only when current attachment has no real address path
-    (i.e. attachment was made locally: embedded or via per-database config without network protocol). This makes behavior of
-    RemoteAccess consistent: nested (ESoE) connections from remote clients are now checked in the same way as direct ones, while
+    Fix ("more conservative"): the nested DPB now receives the REAL address path of the current attachment in
+    isc_dpb_address_path. Empty address path is inserted only when the current attachment has no real address path
+    (i.e. attachment was made locally: embedded or via per-database config without network protocol). This makes behaviour of
+    RemoteAccess consistent: nested (ESoE) connections from remote clients are now handled in the same way as direct ones, while
     local ESoE remains unaffected.
 
     Scenario (all actions are performed in CHILD python process, see NOTES):
     1. test makes temporary addition to $FB_HOME/databases.conf (via store_config, restored automatically on teardown): alias
        tmp_gh_9056_alias that points to dedicated database and has per-database config 'RemoteAccess = false'. The restricted
        database itself is created BEFORE this config is added.
-    2. child attaches to the main test database (localhost, TCP = remote), verifies that DIRECT remote attach to the restricted
-       alias is rejected, then runs EXECUTE STATEMENT ... ON EXTERNAL DATA SOURCE 'tmp_gh_9056_alias'.
+    2. child attaches to the main test database (localhost, TCP = remote). It makes sure that DIRECT remote attach to the
+       restricted alias is rejected. Then it runs EXECUTE STATEMENT ... ON EXTERNAL DATA SOURCE 'tmp_gh_9056_alias'.
     * BEFORE the fix: ESoE SUCCEEDS and returns data from the restricted DB (RemoteAccess bypassed - the bug).
     * AFTER the fix: ESoE fails with:
         Execute statement error at attach :
