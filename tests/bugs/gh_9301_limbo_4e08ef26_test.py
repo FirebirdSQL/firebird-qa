@@ -10,16 +10,16 @@ DESCRIPTION:
     Companion test for the same issue: tests/functional/transactions/test_limbo_d243f848.py (scenario for PR #9322 which covers
     limbo transaction whose attachment is killed after PREPARE, so it remains in limbo WITHOUT owner).
 
-    When a SNAPSHOT transaction starts, transaction_start() took the snapshot (beginSnapshot()) BEFORE it computed the oldest
-    active transaction, and that computation counted only transactions with state tra_active. Because of that a transaction that
-    was in limbo (prepared, two-phase commit) at the moment when the SNAPSHOT transaction started was not counted as active. Once
-    that limbo transaction committed (phase 2) and some later transaction committed too, OIT and OST both moved past it, so the
-    TIP cache began to report it as CN_PREHISTORIC (visible to every snapshot), and the already started SNAPSHOT transaction
-    suddenly saw its changes, e.g. it returned different data on the second read of the same transaction.
+    When a SNAPSHOT transaction starts, its snapshot was taken BEFORE the engine computed the oldest active transaction. That
+    computation counted only transactions in state "active". A transaction that was in limbo (prepared, two-phase commit) at the
+    moment when the SNAPSHOT transaction started was therefore not counted as active. Once that limbo transaction committed
+    (phase 2) and some later transaction committed too, OIT and OST both moved past it. The TIP cache then began to report it as
+    visible to every snapshot. The already started SNAPSHOT transaction then suddenly saw its changes, e.g. it returned different
+    data on the second read of the same transaction.
 
     Fix (see tra.cpp diff of commit 4e08ef26):
-    * tra_limbo is added to the state mask that is used to find the oldest active transaction, and
-    * beginSnapshot() call is moved AFTER the oldest-active scan / cleanup.
+    * limbo state is now included in the mask that is used to find the oldest active transaction, and
+    * the snapshot is taken AFTER the oldest-active scan / cleanup.
 
     TEST_PLAN:
     Deterministic limbo scenario from the issue (comment 6896648018,
