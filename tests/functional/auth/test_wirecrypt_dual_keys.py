@@ -43,6 +43,7 @@ NOTES:
     info ends with ':Ca'; the settings of parts 2 and 3 also show ':Ca' (the unknown WireCryptDualKeyOnly key is
     silently ignored).
     Checked on 6.0.0.2619-4d1a8c6: parts 1-3 show ':Cd', part 4 shows no 'C' marker.
+    Checked on 6.0.0.2625; 5.0.5.2084; 4.0.8.3400; 3.0.15.33940.
 """
 
 import os
@@ -109,7 +110,7 @@ def get_wire_version_strings(con) -> list:
 
 
 @pytest.mark.ai
-@pytest.mark.version('>=6.0.0')
+@pytest.mark.version('>=3.0.15')
 def test_1(act: Action, capsys):
 
     host = act.vars['host'] if act.vars['host'] else 'localhost'
