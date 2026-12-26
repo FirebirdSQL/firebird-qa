@@ -8,21 +8,21 @@ DESCRIPTION:
 
     A table whose COMPUTED fields together exceed the record size limit (MAX_RECORD_SIZE = 1 MB in FB 6.0) can be created
     directly, because computed fields are excluded from the record format. But gbak restores a computed field in two
-    phases (see CORE-374): during metadata restore the field was stored with RDB$COMPUTED_BLR NULL and the real BLR was
-    put in at the end of the restore by update_global_field() (the expression may reference metadata that is not restored
-    yet). Until that moment the engine saw a plain column and counted it into the record length, so restoring such a
+    phases (see CORE-374): during metadata restore the field is stored with RDB$COMPUTED_BLR NULL, and the real BLR is
+    put in at the end of the restore. The expression may reference metadata that is not restored yet, hence the two
+    phases. Until that moment the engine saw a plain column and counted it into the record length, so restoring such a
     table failed with:
         unsuccessful metadata update
         -new record size of <N> bytes is too big
         -TABLE "PUBLIC".<table>
 
-    The fix makes get_global_field() store a placeholder computed BLR (a 'blr_null' expression) immediately, so the field
-    is computed - and left out of the record format - from the start; update_global_field() overwrites it with the real
-    BLR as before.
+    The fix makes gbak store a placeholder computed BLR (a 'blr_null' expression) immediately, so the field is computed -
+    and left out of the record format - from the start; the real BLR overwrites the placeholder at the end of the restore
+    as before.
 
-    The test creates a table with 40 computed columns of varchar(32000) (40 * 32002 = 1280080 bytes would exceed the 1 MB
-    limit if computed fields were counted), inserts one row, then runs gbak backup and gbak restore into a FRESH database
-    file and verifies that the restored table is fully readable and its computed values are correct.
+    The test creates a table with 40 computed columns of varchar(32000); 40 * 32002 = 1280080 bytes would exceed the 1 MB
+    limit if computed fields were counted. It inserts one row, then runs gbak backup and gbak restore into a FRESH
+    database file. Then it makes sure that the restored table is fully readable and its computed values are correct.
 
     * BEFORE the fix: restore fails with 'new record size of 1280096 bytes is too big'.
     * AFTER the fix: restore completes successfully.
@@ -33,6 +33,9 @@ NOTES:
     FIX_COMMIT: https://github.com/FirebirdSQL/firebird/commit/564693a736f6ab8f93f0fe15bf07be26f3e745bf
     Confirmed bug on 6.0.0.2550-54936f7 (build without fix: restore failed, 'new record size of 1280096 bytes is too big').
     Checked on 6.0.0.2555-5903507 (build with fix).
+
+    [26.12.2026] pzotov
+    Checked on 6.0.0.2619-4d1a8c6; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c: the test passes.
 """
 
 import pytest
@@ -49,7 +52,7 @@ act = python_act('db', substitutions=substitutions)
 
 
 @pytest.mark.ai
-@pytest.mark.version('>=6.0')
+@pytest.mark.version('>=3.0.15')
 def test_1(act: Action, tmp_path: Path):
 
     # dsn for a database file = same host part as act.db.dsn has
