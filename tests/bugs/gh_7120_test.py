@@ -20,7 +20,7 @@ DESCRIPTION:
     of an outer cursor while that cursor is being opened or fetched raises at runtime the new error
     "Cursor <name> cannot be used while it is being opened or fetched".
 
-    The test checks all these cases using local sub-procedures / sub-functions of execute blocks:
+    The test examines all these cases using local sub-procedures / sub-functions of execute blocks:
         PART 1. sub-procedure FETCH-es the outer cursor and reads its cursor variable;
         PART 2. sub-procedure executes positioned UPDATE ... WHERE CURRENT OF on the outer cursor;
         PART 3. sub-procedure declares its own cursor with the same name (shadowing of the outer cursor);
