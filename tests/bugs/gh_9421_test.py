@@ -7,25 +7,23 @@ DESCRIPTION:
     Commit cb85b4fe5842c2a3ac1c2879ecf449cdd3b176de
     "fix(nbackup): Keep GUID string alive so saved pointer does not become a dangling pointer" (#9421).
 
-    In NBackup::backup_database() (src/utilities/nbackup/nbackup.cpp) the INSERT into RDB$BACKUP_HISTORY bound the GUID
-    parameter as
-        in_sqlda->sqlvar[1].sqldata = (char*) backup_guid.value().toString().c_str();
-    i.e. it stored a pointer to the buffer of a TEMPORARY Firebird::string which was destroyed at the end of that full
-    expression. The pointer was used later, by isc_dsql_execute(), so it was dangling: if the freed buffer was reused
-    between the destruction and the execute, the GUID in RDB$BACKUP_HISTORY became binary garbage instead of the
-    '{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}' string. The fix keeps the string object alive while the statement executes.
+    The INSERT into RDB$BACKUP_HISTORY, which nbackup runs during a level 0 backup, stored a pointer to the buffer of a TEMPORARY
+    string object. That object was destroyed at the end of the expression, but the pointer was used later, by isc_dsql_execute().
+    If the freed buffer was reused between the destruction and the execute, the GUID in RDB$BACKUP_HISTORY became binary garbage
+    instead of the '{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}' string. The fix keeps the string object alive while the statement
+    executes.
 
-    The test performs nbackup -B 0 on the test database and verifies the RDB$BACKUP_HISTORY row: backup level 0, first
-    and last characters of the GUID, its total and hex-digit counts, and the backup file name. All checks run INSIDE SQL
-    (SIMILAR TO with a pattern built in Python + SUBSTRING), and only their ASCII-safe verdicts are returned to the
-    client: raw RDB$GUID must NOT be fetched because on a bugged build it may contain arbitrary bytes, which would
-    otherwise break the test framework's UTF-8 decoding of the isql output itself.
+    The test performs nbackup -B 0 on the test database and examines the RDB$BACKUP_HISTORY row. It makes sure that backup level
+    is 0 and that the GUID string, its total and hex-digit counts and the backup file name are correct. All checks run INSIDE SQL
+    (SIMILAR TO with a pattern built in Python + SUBSTRING). Only their ASCII-safe verdicts are returned to the client. Raw
+    RDB$GUID must NOT be fetched: on a build without the fix it may contain arbitrary bytes, which would otherwise break the
+    test framework's UTF-8 decoding of the isql output itself.
 
     * BEFORE the fix: GUID is corrupted (confirmed on 6.0.0.2550-54936f7: RDB$GUID contained raw binary bytes instead of
       the string), so guid_state is GUID_CORRUPTED.
     * AFTER the fix: guid_state is GUID_OK.
-    NOTE: whether the freed buffer actually gets reused is heap-timing dependent, so on some other bugged builds the
-    test may still pass - the corruption itself was 100% reproducible on the build mentioned above.
+    NOTE: whether the freed buffer actually gets reused is heap-timing dependent, so on some other builds without the
+    fix the test may still pass. The corruption itself was 100% reproducible on the build mentioned above.
 
 NOTES:
     [09.12.2026] pzotov
