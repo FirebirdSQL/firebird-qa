@@ -26,6 +26,12 @@ NOTES:
     Removed code that attempted to create number of indices more than can be fit in Index Root page.
     See this check in $QA_ROOT/tests/functional/index/create/test_max_indices_in_index_root_page.py
     Checked on 6.0.0.2444; 5.0.5.1906; 4.0.8.3328.
+
+    [08.12.2026]
+    Changed for #9420: CREATE INDEX in 6.x refuses an expression or condition that depends on the session, and
+    CURRENT_DATE is one (https://github.com/FirebirdSQL/firebird/issues/9420). Indices test_k04_partial_computed and
+    test_i03_partial_inactive now use condition "where dt = date '01.01.2020'", so every version still creates them
+    and the test keeps checking these kinds of index. The refusal itself is checked in tests/bugs/gh_9420_test.py.
 """
 
 import pytest
@@ -204,7 +210,7 @@ def test_1(act: Action, tmp_user: User):
         drop table test;
         -----------------------------------
         create table test(k04 int, dt date);
-        create descending index test_k04_partial_computed on test computed by (k04 * k04) where dt = current_date;
+        create descending index test_k04_partial_computed on test computed by (k04 * k04) where dt = date '01.01.2020';
         commit;
         select * from v_index_info;
         drop table test;
@@ -247,7 +253,7 @@ def test_1(act: Action, tmp_user: User):
         -----------------------------------
         -- check ability to create inactive index:  unique + desc + partial:
         create table test(i03 int, dt date);
-        create unique descending index test_i03_partial_inactive inactive on test(i03) where dt = current_date;
+        create unique descending index test_i03_partial_inactive inactive on test(i03) where dt = date '01.01.2020';
         commit;
         select * from v_index_info;
         drop table test;
@@ -1786,7 +1792,7 @@ def test_1(act: Action, tmp_user: User):
         (k04 * k04)
         BLOB_ID
         BLOB_ID
-        where dt = current_date
+        where dt = date '01.01.2020'
         RS_FLD_NAME <null>
         RS_FLD_POS <null>
         RC_CONSTRAINT_NAME <null>
@@ -2716,7 +2722,7 @@ def test_1(act: Action, tmp_user: User):
         (k04 * k04)
         BLOB_ID
         BLOB_ID
-        where dt = current_date
+        where dt = date '01.01.2020'
         RI_IDX_SCHEMA_NAME PUBLIC
         RI_FK_SCHEMA_NAME PUBLIC
         RS_FLD_NAME <null>
@@ -2812,7 +2818,7 @@ def test_1(act: Action, tmp_user: User):
         BLOB_ID
         BLOB_ID
         BLOB_ID
-        where dt = current_date
+        where dt = date '01.01.2020'
         RI_IDX_SCHEMA_NAME PUBLIC
         RI_FK_SCHEMA_NAME PUBLIC
         RS_FLD_NAME I03

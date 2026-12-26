@@ -11,6 +11,12 @@ NOTES:
     [13.05.2023] pzotov
     Added 'combine_output = True' (otherwise error message remains unclear:
     "firebird.qa.plugin.ExecutionError: Test script execution failed").
+    [08.12.2026]
+    Changed for #9420: 6.x refuses an index expression that depends on the session
+    (https://github.com/FirebirdSQL/firebird/issues/9420), and CURRENT_DATE is what this bug was about,
+    so there is no session-independent rewrite. The index is now created by the test script instead of
+    the init script: 3.x-5.x create it as before; 6.x expects the refusal, then runs the same updates
+    without the index.
 """
 
 import pytest
@@ -57,8 +63,13 @@ init_script = """
     insert into policen_order (id, vstatus, ablauf, vstorno, storno)
                        values (4, 3, null, null, null);
     commit;
+"""
 
+db = db_factory(init=init_script)
+
+test_script = """
     -- now let's create an obscure index
+    -- (6.x refuses it: CURRENT_DATE depends on the session, see #9420)
 
     create index idx_policen_order_bit_vstatus on policen_order
     computed by
@@ -87,11 +98,7 @@ init_script = """
         end
     );
     commit;
-"""
 
-db = db_factory(init=init_script)
-
-test_script = """
     set bail on;
     set list on;
 
@@ -110,7 +117,7 @@ test_script = """
 
 act = isql_act('db', test_script)
 
-expected_stdout = """
+expected_stdout_5x = """
     ID                              2
     VSTATUS                         8
     ABLAUF                          <null>
@@ -151,9 +158,16 @@ expected_stdout = """
     Records affected: 3
 """
 
+expected_stdout_6x = """
+    Statement failed, SQLSTATE = 42000
+    unsuccessful metadata update
+    -CREATE INDEX "PUBLIC"."IDX_POLICEN_ORDER_BIT_VSTATUS" failed
+    -Expression or condition of index "PUBLIC"."IDX_POLICEN_ORDER_BIT_VSTATUS" depends on the session (CURRENT_DATE)
+""" + expected_stdout_5x
+
 @pytest.mark.version('>=3')
 def test_1(act: Action):
-    act.expected_stdout = expected_stdout
+    act.expected_stdout = expected_stdout_5x if act.is_version('<6') else expected_stdout_6x
     act.execute(combine_output = True)
     assert act.clean_stdout == act.clean_expected_stdout
 
