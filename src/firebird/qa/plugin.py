@@ -256,8 +256,11 @@ class QATerminalReporter(TerminalReporter):
             self.write_fspath_result(nodeid, "")
             self.flush()
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        self._current_logreport = report # pytest 9 reads it for progress output
         self._tests_ran = True
         rep = report
+        # pytest 9 identifies a report by a NodeId (rep.id), older pytest by its nodeid string
+        rep_id = getattr(rep, 'id', rep.nodeid)
         res: Tuple[str, str, Union[str, Tuple[str, Mapping[str, bool]]]] = \
             self.config.hook.pytest_report_teststatus(report=rep, config=self.config)
         category, letter, word = res
@@ -285,8 +288,8 @@ class QATerminalReporter(TerminalReporter):
         if self.verbosity <= 0:
             self._tw.write(letter, **markup)
         else:
-            self._progress_nodeids_reported.add(rep.nodeid)
-            line = (rep._qa_id_ + ' ') if self.install_terminals else self._locationline(rep.nodeid, *rep.location)
+            self._progress_nodeids_reported.add(rep_id)
+            line = (rep._qa_id_ + ' ') if self.install_terminals else self._locationline(rep_id, *rep.location)
             if not running_xdist:
                 self.write_ensure_prefix(line, word, **markup)
 
