@@ -32,6 +32,7 @@ NOTES:
 """
 
 from decimal import Decimal
+from itertools import combinations, cycle, islice
 
 import pytest
 from firebird.driver import DatabaseError
@@ -2810,4 +2811,109 @@ def test_69_correlated_rollup_with_real_null_region(act: Action):
         order by 2, 1 nulls last
         """,
         [('EAST', 0, 2), ('NORTH', 0, 4), ('SOUTH', 0, 3), (None, 0, 1), (None, 1, 1)],
+    )
+
+
+# Matching each SELECT expression against each grouping key used to compile
+# scalar subqueries repeatedly, exhausting the context IDs during prepare
+# (SQLSTATE 54001). One input row gives exactly one result per grouping set.
+_CONTEXT_KEYS = ('s.amount', 's.region', 's.dept', 's.product', 's.sold_at', 's.id')
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('key_count, suffix', [
+    pytest.param(4, '', id='plain'),
+    pytest.param(4, ' as n', id='alias'),
+    pytest.param(4, ' + 0', id='add-zero'),
+    pytest.param(4, ' + 0 as n', id='add-zero-and-alias'),
+    pytest.param(5, '', id='five-keys'),
+])
+def test_70_cube_contexts_with_correlated_count(act: Action, key_count: int, suffix: str):
+    # The four-key query used to succeed only without the alias or arithmetic.
+    keys = ', '.join(_CONTEXT_KEYS[:key_count])
+    half = 2 ** (key_count - 1)
+    _assert_rows(
+        act,
+        'The correlated count matches three NORTH sales only when REGION is present',
+        f"""
+        select (select count(*) from gs_regression_sales i where i.region = s.region){suffix}
+        from gs_regression_sales s
+        where s.id = 1
+        group by cube ({keys})
+        order by 1
+        """,
+        [(0,)] * half + [(3,)] * half,
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('key_count', [5, 6])
+@pytest.mark.parametrize('expression, correlated', [
+    pytest.param('(select s.amount from rdb$database)', True, id='correlated'),
+    pytest.param('(select s.amount from rdb$database) + 0', True, id='add-zero'),
+    pytest.param('(select 1 from rdb$database)', False, id='constant'),
+])
+def test_71_cube_contexts_with_scalar_subquery(
+    act: Action, key_count: int, expression: str, correlated: bool,
+):
+    keys = ', '.join(_CONTEXT_KEYS[:key_count])
+    half = 2 ** (key_count - 1)
+    expected = [(20,)] * half + [(None,)] * half if correlated else [(1,)] * (2 ** key_count)
+    _assert_rows(
+        act,
+        'Only the correlated subquery depends on whether AMOUNT is grouped',
+        f"""
+        select {expression}
+        from gs_regression_sales s
+        where s.id = 1
+        group by cube ({keys})
+        order by 1 nulls last
+        """,
+        expected,
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('key_count', [15, 16])
+def test_72_rollup_contexts_with_scalar_subquery(act: Action, key_count: int):
+    # Fifteen keys used to exceed the context limit with just sixteen branches.
+    other_keys = ', '.join(f's.id + {i}' for i in range(1, key_count))
+    _assert_rows(
+        act,
+        'Only the grand total omits the first ROLLUP key',
+        f"""
+        select (select s.amount from rdb$database)
+        from gs_regression_sales s
+        where s.id = 1
+        group by rollup (s.amount, {other_keys})
+        order by 1 nulls last
+        """,
+        [(20,)] * key_count + [(None,)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('key_count, set_count', [
+    (1, 64), (2, 52), (3, 43), (4, 37), (5, 32), (6, 29), (6, 32),
+])
+def test_73_grouping_sets_contexts_with_scalar_subquery(act: Action, key_count: int, set_count: int):
+    # Each branch used to consume 3 + key_count context IDs, plus one for the UNION.
+    # For each key count, try the first failing set count and also 32 sets for six keys.
+    # Repeated sets are intentional and must retain their multiplicity.
+    keys = _CONTEXT_KEYS[:key_count]
+    subsets = (group for size in range(key_count, -1, -1) for group in combinations(keys, size))
+    groups = list(islice(cycle(subsets), set_count))
+    sets = ', '.join(f"({', '.join(group)})" for group in groups)
+    with_amount = sum('s.amount' in group for group in groups)
+    _assert_rows(
+        act,
+        'Each explicit grouping set contributes its own correlated value or NULL',
+        f"""
+        select (select s.amount from rdb$database)
+        from gs_regression_sales s
+        where s.id = 1
+        group by grouping sets ({sets})
+        order by 1 nulls last
+        """,
+        [(20,)] * with_amount + [(None,)] * (set_count - with_amount),
     )
