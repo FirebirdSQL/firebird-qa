@@ -2526,3 +2526,288 @@ def test_54_rollup_window_rejects_ungrouped_wildcard_columns(act: Action):
         ISC_DSQL_AGG_COLUMN_ERR,
         expected_detail='select list',
     )
+
+
+@pytest.mark.version('>=6.0')
+def test_55_correlated_expression_with_a_local_column(act: Action):
+    # The unqualified DEPT belongs to S in the grouping key and to I in the subquery.
+    _assert_rows(
+        act,
+        'Omitting the outer expression preserves the local department',
+        """
+        select s.region, s.region || dept,
+               (select s.region || dept from gs_regression_sales i where i.id = 1)
+        from gs_regression_sales s
+        where s.region = 'NORTH'
+        group by grouping sets ((s.region, s.region || dept), (s.region))
+        order by 2 nulls last
+        """,
+        [
+            ('NORTH', 'NORTHHARDWARE', 'NORTHHARDWARE'),
+            ('NORTH', 'NORTHSOFTWARE', 'NORTHHARDWARE'),
+            ('NORTH', None, 'NORTHHARDWARE'),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_56_correlated_rollup_across_two_levels(act: Action):
+    _assert_rows(
+        act,
+        'EXISTS compares the intermediate row with the outer grouping key',
+        """
+        select s.region,
+               (select count(*) from gs_regression_sales i
+                where exists (select 1 from rdb$database where i.region = s.region))
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [('EAST', 1), ('NORTH', 3), ('SOUTH', 2), (None, 0)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('key', [
+    pytest.param('s.region', id='qualified'),
+    pytest.param('area', id='alias'),
+    pytest.param('1', id='position'),
+])
+def test_57_correlated_rollup_from_derived_table(act: Action, key: str):
+    _assert_rows(
+        act,
+        'The correlated field resolves to the same derived column for each grouping syntax',
+        f"""
+        select s.region as area,
+               (select count(*) from gs_regression_sales i where i.region = s.region)
+        from (select region from gs_regression_sales) s
+        group by rollup({key})
+        order by area nulls last
+        """,
+        [('EAST', 1), ('NORTH', 3), ('SOUTH', 2), (None, 0)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_58_correlated_cte_key_in_having(act: Action):
+    _assert_rows(
+        act,
+        'HAVING keeps only regions with multiple sales and excludes the grand total',
+        """
+        with sales as (select region, amount from gs_regression_sales)
+        select s.region, sum(s.amount)
+        from sales s
+        group by rollup(s.region)
+        having (select count(*) from gs_regression_sales i where i.region = s.region) > 1
+        order by s.region
+        """,
+        [('NORTH', 95), ('SOUTH', 70)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_59_correlated_subquery_only_in_order_by(act: Action):
+    _assert_rows(
+        act,
+        'The grand total sorts first because its correlated count is zero',
+        """
+        select s.region, sum(s.amount)
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by (select count(*) from gs_regression_sales i where i.region = s.region)
+        """,
+        [(None, 190), ('EAST', 25), ('SOUTH', 70), ('NORTH', 95)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_60_correlated_subquery_inside_rollup_aggregate(act: Action):
+    # The subquery runs for each sale. The grand total is 1*1 + 3*3 + 2*2.
+    _assert_rows(
+        act,
+        'SUM sees the original region of every input row',
+        """
+        select s.region,
+               sum((select count(*) from gs_regression_sales i where i.region = s.region))
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [('EAST', 1), ('NORTH', 9), ('SOUTH', 4), (None, 14)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_61_correlated_subquery_before_rollup_in_where(act: Action):
+    _assert_rows(
+        act,
+        'WHERE filters the detail rows before computing the grand total',
+        """
+        select s.region, sum(s.amount)
+        from gs_regression_sales s
+        where (select count(*) from gs_regression_sales i where i.region = s.region) > 1
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [('NORTH', 95), ('SOUTH', 70), (None, 165)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_62_cube_correlated_counts_for_independent_keys(act: Action):
+    _assert_rows(
+        act,
+        'Each correlated count is zero only when its own grouping key is absent',
+        """
+        select s.region, s.dept,
+               (select count(*) from gs_regression_sales i where i.region = s.region),
+               (select count(*) from gs_regression_sales i where i.dept = s.dept)
+        from gs_regression_sales s
+        group by cube(s.region, s.dept)
+        order by s.region nulls last, s.dept nulls last
+        """,
+        [
+            ('EAST', 'HARDWARE', 1, 4),
+            ('EAST', None, 1, 0),
+            ('NORTH', 'HARDWARE', 3, 4),
+            ('NORTH', 'SOFTWARE', 3, 2),
+            ('NORTH', None, 3, 0),
+            ('SOUTH', 'HARDWARE', 2, 4),
+            ('SOUTH', 'SOFTWARE', 2, 2),
+            ('SOUTH', None, 2, 0),
+            (None, 'HARDWARE', 0, 4),
+            (None, 'SOFTWARE', 0, 2),
+            (None, None, 0, 0),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_63_distinct_correlated_subqueries_with_row_number(act: Action):
+    _assert_rows(
+        act,
+        'COUNT and SUM keep separate results when a window consumes the grouped rows',
+        """
+        select s.region,
+               (select count(*) from gs_regression_sales i where i.region = s.region),
+               (select sum(i.amount) from gs_regression_sales i where i.region = s.region),
+               row_number() over (order by s.region nulls last) as rn
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by rn
+        """,
+        [('EAST', 1, 25, 1), ('NORTH', 3, 95, 2), ('SOUTH', 2, 70, 3), (None, 0, None, 4)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_64_correlated_subquery_in_window_order_by(act: Action):
+    _assert_rows(
+        act,
+        'ROW_NUMBER ranks the groups by their correlated counts before the final sort',
+        """
+        select s.region,
+               row_number() over (
+                   order by (select count(*) from gs_regression_sales i where i.region = s.region)
+               )
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [('EAST', 2), ('NORTH', 4), ('SOUTH', 3), (None, 1)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_65_correlated_cast_grouping_key(act: Action):
+    _assert_rows(
+        act,
+        'The correlated CAST follows the grouping expression through the grand total',
+        """
+        select cast(s.amount as bigint),
+               (select cast(s.amount as bigint) from rdb$database)
+        from gs_regression_sales s
+        group by rollup(cast(s.amount as bigint))
+        order by 1 nulls last
+        """,
+        [(15, 15), (20, 20), (25, 25), (30, 30), (40, 40), (60, 60), (None, None)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_66_correlated_overlapping_grouping_keys(act: Action):
+    # UPPER(region) still needs its argument in the set that omits the bare region.
+    _assert_rows(
+        act,
+        'The outer and correlated expressions use the same active grouping key',
+        """
+        select s.region, upper(s.region), (select upper(s.region) from rdb$database)
+        from gs_regression_sales s
+        group by grouping sets ((upper(s.region)), (s.region))
+        order by 1 nulls last, 2 nulls last
+        """,
+        [
+            ('EAST', None, None),
+            ('NORTH', None, None),
+            ('SOUTH', None, None),
+            (None, 'EAST', 'EAST'),
+            (None, 'NORTH', 'NORTH'),
+            (None, 'SOUTH', 'SOUTH'),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('outer_field', [
+    pytest.param('s.dept', id='ungrouped-column'),
+    pytest.param('z.region', id='same-name-different-source'),
+])
+def test_67_correlated_ungrouped_field_is_rejected(act: Action, outer_field: str):
+    _assert_sql_fails(
+        act,
+        f"""
+        select s.region,
+               (select count(*) from gs_regression_sales i where i.region = {outer_field})
+        from gs_regression_sales s
+        join gs_regression_sales z on z.id = s.id
+        group by rollup(s.region)
+        """,
+        ISC_DSQL_AGG_COLUMN_ERR,
+        expected_detail='select list',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_68_correlated_rollup_preserves_parameter_bindings(act: Action):
+    sql = """
+        select s.region,
+               (select count(*) from gs_regression_sales i
+                where i.region = s.region and i.amount >= ?)
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by s.region nulls last
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        with cur.prepare(sql) as stmt:
+            cur.execute(stmt, (20,))
+            assert cur.fetchall() == [('EAST', 1), ('NORTH', 2), ('SOUTH', 2), (None, 0)]
+
+            cur.execute(stmt, (40,))
+            assert cur.fetchall() == [('EAST', 0), ('NORTH', 1), ('SOUTH', 1), (None, 0)]
+
+
+@pytest.mark.version('>=6.0')
+def test_69_correlated_rollup_with_real_null_region(act: Action):
+    _assert_rows(
+        act,
+        'Null-safe correlation matches the real NULL region for both NULL grouping keys',
+        """
+        select s.region, grouping(s.region),
+               (select count(*) from gs_sales i where i.region is not distinct from s.region)
+        from gs_sales s
+        group by rollup(s.region)
+        order by 2, 1 nulls last
+        """,
+        [('EAST', 0, 2), ('NORTH', 0, 4), ('SOUTH', 0, 3), (None, 0, 1), (None, 1, 1)],
+    )
