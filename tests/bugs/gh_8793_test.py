@@ -14,6 +14,11 @@ NOTES:
 
     Confirmed problem on 6.0.0.1835
     Checked on 6.0.0.1843, 6.0.0.1858.
+    [08.12.2026]
+        Changed for #9420: CREATE INDEX no longer accepts an expression that depends on the session
+        (RDB$GET_CONTEXT here), see https://github.com/FirebirdSQL/firebird/issues/9420.
+        The index now takes its key from a table (scalar subquery) that is changed after the index is built,
+        so restore still fails to build it, with the same messages.
 """
 import locale
 import re
@@ -25,11 +30,16 @@ from firebird.qa import *
 
 
 init_script = """
+    create table tmp(k int);
+    insert into tmp(k) values(1);
     create table test(id int);
     insert into test select row_number()over() from rdb$types rows 10;
     commit;
-    set term ^; execute block as begin rdb$set_context('USER_SESSION', 'TMP', 1); end ^ set term ;^
-    create unique index test_x_unq on test computed by ( coalesce(cast(rdb$get_context('USER_SESSION', 'TMP') as int), 0) * id );
+    -- Keys are built while tmp.k = 1, so they are unique. Changing tmp.k does not touch the index,
+    -- but restore builds it again with tmp.k = 0: every key becomes 0 and the unique index fails.
+    create unique index test_x_unq on test computed by ( coalesce((select k from tmp), 0) * id );
+    commit;
+    update tmp set k = 0;
     commit;
 """
 db = db_factory(init = init_script)

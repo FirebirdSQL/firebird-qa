@@ -17,6 +17,12 @@ NOTES:
     it is enough only to check that NR-value in all cases is zero.
 
     Checked on 6.0.0.2023; 5.0.5.1837; 4.0.8.3286; 3.0.15.33867
+
+    [08.12.2026]
+    Changed for #9420: CREATE INDEX in 6.x refuses an expression that depends on the session, and
+    CURRENT_TIMESTAMP is one (https://github.com/FirebirdSQL/firebird/issues/9420). The computed column,
+    the index and the data now use a fixed moment (timestamp '2025-01-01 00:00:00') instead of the current
+    time; the index expression still matches the computed column, which is what this test is about.
 """
 
 import pytest
@@ -34,7 +40,7 @@ init_script = f"""
     recreate table test1 (id int not null primary key, tms timestamp default current_timestamp);
     recreate table test2 (id int not null primary key, tms timestamp default current_timestamp);
 
-    alter table test1 add occurred int computed by (case when tms < current_timestamp then 1 else 0 end);
+    alter table test1 add occurred int computed by (case when tms < timestamp '2025-01-01 00:00:00' then 1 else 0 end);
 
     alter table test2 add occurred int;
 
@@ -42,7 +48,7 @@ init_script = f"""
     commit;
 
     insert into test1(id, tms)
-    select n.m * t.i, dateadd( n.m * t.i minute to cast('now' as timestamp) )
+    select n.m * t.i, dateadd( n.m * t.i minute to timestamp '2025-01-01 00:00:00' )
     from (
         select row_number()over() i from rdb$types rows {ROWS_TO_ADD}
     ) t
@@ -51,10 +57,10 @@ init_script = f"""
     insert into test2(id, tms) select id, tms
     from test1
     ;
-    update test2 set occurred = iif(tms < current_timestamp,1,0);
+    update test2 set occurred = iif(tms < timestamp '2025-01-01 00:00:00',1,0);
     commit;
 
-    create index t1_computed on test1 computed by (case when tms < current_timestamp then 1 else 0 end);
+    create index t1_computed on test1 computed by (case when tms < timestamp '2025-01-01 00:00:00' then 1 else 0 end);
     create index t2_regular on test2(occurred);
     commit;
 
