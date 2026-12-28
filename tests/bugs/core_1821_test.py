@@ -3,22 +3,22 @@
 """
 ID:          issue-2251
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/2251
-TITLE:       Data type unknown error with CASE expression
+TITLE:       Data type unknown error with CASE expression (CORE-1821)
 DESCRIPTION:
-    The report's statement, UPDATE ... SET acl = CASE WHEN id IN (1, 2) THEN ? ELSE ? END with ACL a text
-    blob, failed at prepare with "Data type unknown": the parameters inside a searched CASE didn't take
-    their type from the SET target. The test prepares it with sqlda_display + planonly and expects both
-    parameters described as BLOB sub_type text, then runs it through EXECUTE STATEMENT with two strings,
-    so the engine binds the parameters itself, and reads the values back.
-JIRA:        CORE-1821
+    The report's statement, UPDATE ... SET acl = CASE WHEN id IN (1, 2) THEN ? ELSE ? END with ACL a text blob, failed at prepare
+    with "Data type unknown": the parameters inside a searched CASE didn't take their type from the SET target.
+    The test prepares it with sqlda_display + planonly and expects both parameters described as BLOB sub_type text, then runs it
+    through EXECUTE STATEMENT with two strings, so the engine binds the parameters itself, and reads the values back.
 NOTES:
-    Fixed by 828c4017be ("Refactored searched CASE"), which turned searched CASE into a chain of
-    ValueIfNodes; ValueIfNode::setParameterType (9b8171d5c1) passes the target's type to THEN and ELSE.
-    First released in 3.0.0.
-    Confirmed bug on 2.5.9.27139 (jacobalberty/firebird:2.5.9-ss): "SQL error code = -804 / Data type
-    unknown" at prepare and inside EXECUTE STATEMENT; ACL stays NULL.
-    Checked on 3.0.8 (firebirdsql/firebird:3.0.8, embedded isql) and 6.0.0.2550 (master).
-    6.0 prints the character set with its schema (SYSTEM.NONE), so the expected output is per version.
+    [07.12.2026] andrevanzuydam
+        Fixed by 828c4017be ("Refactored searched CASE"), which turned searched CASE into a chain of
+        ValueIfNodes; ValueIfNode::setParameterType (9b8171d5c1) passes the target's type to THEN and ELSE.
+        First released in 3.0.0.
+        Confirmed bug on 2.5.9.27139: "-804 / Data type unknown" at prepare and in EXECUTE STATEMENT; ACL stays NULL.
+        6.0 prints the character set with its schema (SYSTEM.NONE), so the expected output is per version.
+        Checked on 3.0.8 (embedded isql) and 6.0.0.2550.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 import pytest
