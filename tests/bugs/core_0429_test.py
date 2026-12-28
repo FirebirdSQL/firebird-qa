@@ -3,22 +3,22 @@
 """
 ID:          issue-774
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/774
-TITLE:       ALTER TABLE - DROP/ADD columns in a single statement
+TITLE:       ALTER TABLE: usage of DROP and ADD columns in a single statement (CORE-429).
 DESCRIPTION:
     "ALTER TABLE T DROP COL1, ADD COL2 INT" could fail with "found dependencies" on a database just
     restored from a backup: restore started the system generators at zero, so the implicit domain made
     for COL2 could get the name the dropped COL1's domain had, and DFW then found COL1's dependency on it.
     The test backs up and restores a database with T(COL1), runs the report's statement on the restored
     database, and expects it to commit with COL2 on a domain whose name differs from COL1's old one.
-JIRA:        CORE-429
 NOTES:
-    Precondition checked: after the restore COL1 is still on the domain it had before the backup.
-    Fixed by 07c631f366 ("Fixed CORE-3461: DDL operations fail after backup/restore", backported to 2.5
-    as 843dfc2c49): restore sets RDB$FIELD_NAME and the other system generators from the highest
-    existing RDB$n name. First released in 2.5.1; the version mark is the suite's floor (3.0).
-    No build from before 2.5.1 was available, so the bug was not reproduced here.
-    Checked on 2.5.9.27139 (jacobalberty/firebird:2.5.9-ss, same statements through isql/gbak),
-    and on 6.0.0.2550 (master) with this test.
+    [07.12.2026] andrevanzuydam
+        Precondition checked: after the restore COL1 is still on the domain it had before the backup.
+        Fixed by 07c631f366 ("Fixed CORE-3461: DDL operations fail after backup/restore): restore sets RDB$FIELD_NAME
+        and the other system generators from the highest existing RDB$n name. First released in 2.5.1.
+        No build from before 2.5.1 was available, so the bug was not reproduced here.
+        Checked on 2.5.9.27139 and on 6.0.0.2550 with this test.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 from pathlib import Path
