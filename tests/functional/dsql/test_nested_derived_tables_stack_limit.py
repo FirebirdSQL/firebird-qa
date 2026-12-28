@@ -23,7 +23,7 @@ NOTES:
     FIX_COMMIT: https://github.com/FirebirdSQL/firebird/commit/4626367480df3bdc37a274af816999d2fcfb314f
     Empirical depth map of 'select 1 as x from (' * N + 'select 1 as x from rdb$database' + ')' * N:
     1. 6.0.0.2626-1e3faa8 (with the fix): depths 1, 10, 1000 and 1500 compile and run; depths 1550..10000 raise the clean
-       -901 error. No stack overflow was seen at any probed depth, and the attachment stayed usable after the error.
+       -901 error. No stack overflow was seen at any probed depth, the attachment stayed usable after the error.
     2. 6.0.0.2625-370a178 (without the fix): depths 1, 10, 1000 and 1500 compile and run; depths 1550..10000 give the
        "Stack overflow" error; the attachment stays usable. The test uses depth 2000, well inside that band.
 
