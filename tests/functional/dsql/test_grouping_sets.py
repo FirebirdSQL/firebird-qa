@@ -2390,3 +2390,139 @@ def test_47_rollup_preserves_parameter_bindings_on_reexecution(act: Action):
 
             cur.execute(stmt, (2, 30))
             assert cur.fetchall() == [('NORTH', 62), ('SOUTH', 72), (None, 132)]
+
+
+@pytest.mark.version('>=6.0')
+def test_48_rollup_wildcard_and_row_number_share_a_column(act: Action):
+    # The window input must not make the region expanded from s.* ambiguous.
+    _assert_rows(
+        act,
+        'ROW_NUMBER uses the rolled-up column from a derived table',
+        """
+        select s.*, row_number() over (order by s.region nulls last)
+        from (select region from gs_regression_sales) s
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [('EAST', 1), ('NORTH', 2), ('SOUTH', 3), (None, 4)],
+    )
+
+
+# The window numbers detail rows and subtotals in ascending order, then
+# the outer ORDER BY reverses that order, starting with the grand total.
+REGION_DEPT_ROLLUP_BY_RN_DESC = [
+    (None, None, 9),
+    ('SOUTH', None, 8),
+    ('SOUTH', 'SOFTWARE', 7),
+    ('SOUTH', 'HARDWARE', 6),
+    ('NORTH', None, 5),
+    ('NORTH', 'SOFTWARE', 4),
+    ('NORTH', 'HARDWARE', 3),
+    ('EAST', None, 2),
+    ('EAST', 'HARDWARE', 1),
+]
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('sort_key', [
+    pytest.param('3', id='position'),
+    pytest.param('rn', id='alias'),
+])
+def test_49_order_by_after_wildcard_expansion(act: Action, sort_key: str):
+    _assert_rows(
+        act,
+        'ROW_NUMBER is the third visible column after expanding s.*',
+        f"""
+        select s.*, row_number() over (order by s.region nulls last, s.dept nulls last) as rn
+        from (select region, dept from gs_regression_sales) s
+        group by rollup(s.region, s.dept)
+        order by {sort_key} desc
+        """,
+        REGION_DEPT_ROLLUP_BY_RN_DESC,
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_50_rollup_with_group_and_window_counts(act: Action):
+    _assert_rows(
+        act,
+        'COUNT(*) counts sales while COUNT(*) OVER () counts the four grouped rows',
+        """
+        select region, count(*), count(*) over ()
+        from gs_regression_sales
+        group by rollup(region)
+        order by region nulls last
+        """,
+        [('EAST', 1, 4), ('NORTH', 3, 4), ('SOUTH', 2, 4), (None, 6, 4)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_51_rollup_window_and_aggregate_only_in_order_by(act: Action):
+    _assert_rows(
+        act,
+        'The hidden SUM and ROW_NUMBER sort the groups without adding result columns',
+        """
+        select region
+        from gs_regression_sales
+        group by rollup(region)
+        order by row_number() over (order by sum(amount) desc)
+        """,
+        [(None,), ('NORTH',), ('SOUTH',), ('EAST',)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('projection', [
+    pytest.param('*', id='unqualified'),
+    pytest.param('s.*', id='qualified'),
+])
+def test_52_rollup_wildcard_with_window_only_in_order_by(act: Action, projection: str):
+    # Bare SELECT * has no explicit select list. This used to crash the server.
+    _assert_rows(
+        act,
+        'Both wildcard forms return exactly the two visible grouping columns',
+        f"""
+        select {projection}
+        from (select region, dept from gs_regression_sales) s
+        group by rollup(s.region, s.dept)
+        order by row_number() over (order by s.region nulls last, s.dept nulls last) desc
+        """,
+        [(region, dept) for region, dept, _ in REGION_DEPT_ROLLUP_BY_RN_DESC],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_53_grouping_sets_table_wildcard_with_row_number(act: Action):
+    _assert_rows(
+        act,
+        'All five table columns precede the window result, including in the grand total',
+        """
+        select s.*, row_number() over (order by s.id nulls last) as rn
+        from gs_invalid_sales s
+        group by grouping sets ((s.id, s.region, s.dept, s.product, s.amount), ())
+        order by rn
+        """,
+        [
+            (1, 'NORTH', 'HARDWARE', 'HAMMER', 20, 1),
+            (2, 'NORTH', 'HARDWARE', 'SAW', 15, 2),
+            (3, 'NORTH', 'SOFTWARE', 'IDE', 60, 3),
+            (4, 'SOUTH', 'HARDWARE', 'HAMMER', 40, 4),
+            (5, 'SOUTH', 'SOFTWARE', 'IDE', 50, 5),
+            (None, None, None, None, None, 6),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_54_rollup_window_rejects_ungrouped_wildcard_columns(act: Action):
+    _assert_sql_fails(
+        act,
+        """
+        select s.*, row_number() over (order by s.region)
+        from gs_invalid_sales s
+        group by rollup(s.region)
+        """,
+        ISC_DSQL_AGG_COLUMN_ERR,
+        expected_detail='select list',
+    )
