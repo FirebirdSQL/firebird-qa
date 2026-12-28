@@ -14,8 +14,9 @@ DESCRIPTION:
     first failure.
     Test prepares each statement once and executes it several times, one transaction each, and
     prints "ok" or whether the error is the same as the first execution's.
+    There is no issue for this bug: ID and ISSUE name the pull request with the fix.
 NOTES:
-    Confirmed bug on 6.0.0.SNAPSHOT_BUILD-b84db08316 (a debug build crashes on the second execution
+    Confirmed bug on 6.0.0.2575-b84db08316 (a debug build crashes on the second execution
     of the failed ALTER TABLE). The failing ALTER TABLE also fails this way on 5.0.4 and 3.0.14;
     the test is marked for 6.0, where the fix is.
 """
