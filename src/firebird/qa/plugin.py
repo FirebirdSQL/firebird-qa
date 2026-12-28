@@ -213,10 +213,13 @@ def pytest_report_header(config):
 def set_tool(tool: str):
     "Helper function for `pytest_configure`."
     path: Path = _vars_['bin-dir'] / tool
-    if not path.is_file():
+    # NB: on Windows a stray extension-less file (e.g. empty 'isql' created by an
+    # accidental shell redirect) must NOT shadow the real '<tool>.exe', otherwise
+    # CreateProcess raises WinError 193 ("%1 is not a valid Win32 application").
+    if os.name == 'nt' or not path.is_file():
         path = path.with_suffix('.exe')
-        if not path.is_file():
-            pytest.exit(f"Can't find '{tool}' in {_vars_['bin-dir']}")
+    if not path.is_file():
+        pytest.exit(f"Can't find '{tool}' in {_vars_['bin-dir']}")
     _vars_[tool] = path
 
 def remove_dir(path: Path) -> None:
