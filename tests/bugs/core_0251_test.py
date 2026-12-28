@@ -3,27 +3,27 @@
 """
 ID:          issue-582
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/582
-TITLE:       Params and fieldlength?
+TITLE:       The "?"-placeholder to params and fieldlength (CORE-251)
 DESCRIPTION:
-    A VARCHAR(10) column is compared with a parameter longer than 10 characters, using '=', LIKE and
-    CONTAINING. The client sends the value as a VARCHAR of its own length (13 or 14 characters).
+    A VARCHAR(10) column is compared with a parameter longer than 10 characters, using '=', LIKE and CONTAINING.
+    The client sends the value as a VARCHAR of its own length (13 or 14 characters).
     The engine used to copy each parameter into its own VARCHAR(10) descriptor and raised
     "string right truncation, expected length 10, actual 13" (SQLCODE -303, the reporter's error).
     Now the comparison runs on the value as sent: no error, and no row matches.
-JIRA:        CORE-251
 NOTES:
-    python_act, because isql can't send parameter values. firebird-driver sends a str parameter as
-    a VARCHAR of the value's length, which is what this test needs - the client sends a wider value
-    than the server described. (A client that keeps the described VARCHAR(10) can't send 13 bytes at
-    all; CAST(? AS VARCHAR(n)) stays the way to do that.)
-    The engine's own EXECUTE STATEMENT path is not covered here: in PSQL,
-    execute statement ('... where name = ?') ('a_bigger_name') still raises "expected length 10,
-    actual 13" on 6.0.0.2550, as it does on 5.0.4.
-    Confirmed bug on 5.0.4.1812: all three long-parameter queries fail with SQLCODE -303,
-    "string right truncation, expected length 10, actual 13" (14 for LIKE).
-    Fixed by 11d5d59243 ("Fix for #8082 by making engine to use user buffers directly (#8145)", 6.0),
-    which removed mapInOut(). Not backported to 5.x.
-    Checked on 6.0.0.2550-427c899009.
+    [07.12.2026] andrevanzuydam
+        Test sends a str parameter as a VARCHAR of the value's length that is wider value than the server described.
+        A client that keeps VARCHAR(10) can not send 13 bytes at all; CAST(? AS VARCHAR(n)) stays the way to do that.
+
+        The EXECUTE STATEMENT is not covered here: in PSQL, execute statement ('... where name = ?') ('a_bigger_name')
+        still raises "expected length 10, actual 13" on 6.0.0.2550, as it does on 5.0.4.
+
+        Confirmed bug on 5.0.4.1812: all three long-parameters fail with "... expected len 10, actual 13" (14 for LIKE).
+        Fixed by 11d5d59243 ("Fix for #8082 by making engine to use user buffers directly (#8145)", 6.0).
+        Not backported to 5.x.
+        Checked on 6.0.0.2550-427c899009.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8
 """
 
 import pytest
