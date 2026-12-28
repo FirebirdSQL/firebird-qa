@@ -12,8 +12,9 @@ DESCRIPTION:
     Test widens such a column after SET DEFAULT, then checks the character set and stores 'éé'.
 NOTES:
     Confirmed on 3.0.14, 4.0.7 and 5.0.4 (character set becomes NONE, the INSERT fails) and on
-    6.0.0.SNAPSHOT_BUILD-b84db08316 (the ALTER fails).
+    6.0.0.2575-b84db08316 (the ALTER fails).
     Fixed for 6.0 by PR 9479 and for 5.0 by PR 9480; 3.0 and 4.0 keep the bug, so the test starts at 5.0.
+    The >=5.0 marker holds only if PR 9480 is taken for 5.0; if only the 6.0 fix goes in, it becomes >=6.0.
 """
 
 import pytest
