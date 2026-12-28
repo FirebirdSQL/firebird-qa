@@ -25,13 +25,13 @@ NOTES:
     [03.11.2026] pzotov
     Removed code that attempted to create number of indices more than can be fit in Index Root page.
     See this check in $QA_ROOT/tests/functional/index/create/test_max_indices_in_index_root_page.py
-    Checked on 6.0.0.2444; 5.0.5.1906; 4.0.8.3328.
 
-    [08.12.2026]
-    Changed for #9420: CREATE INDEX in 6.x refuses an expression or condition that depends on the session, and
-    CURRENT_DATE is one (https://github.com/FirebirdSQL/firebird/issues/9420). Indices test_k04_partial_computed and
-    test_i03_partial_inactive now use condition "where dt = date '01.01.2020'", so every version still creates them
-    and the test keeps checking these kinds of index. The refusal itself is checked in tests/bugs/gh_9420_test.py.
+    [08.12.2026] andrevanzuydam, pzotov
+    See https://github.com/FirebirdSQL/firebird/issues/9420
+    Changed for "#9420: CREATE INDEX in 6.x refuses an expression that depends on the session" (if it will be merged):
+    CURRENT_DATE must not be used. Indices 'test_k04_partial_computed' and 'test_i03_partial_inactive' now use condition
+    "where dt = date '{LITERAL_DATE}'", so every FB version will able to create them.
+    Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c.
 """
 
 import pytest
@@ -39,6 +39,8 @@ from firebird.qa import *
 
 db = db_factory(page_size = 8192)
 tmp_user = user_factory('db', name='tmp_indices_creator', password='123')
+
+LITERAL_DATE = '01.01.2020'
 
 substitutions = [('[ \t]+', ' '), ('BLOB_ID_.*', 'BLOB_ID'), ('(-)?At block line(:)?\\s+\\d+.*', '')]
 act = isql_act('db', substitutions = substitutions)
@@ -210,7 +212,7 @@ def test_1(act: Action, tmp_user: User):
         drop table test;
         -----------------------------------
         create table test(k04 int, dt date);
-        create descending index test_k04_partial_computed on test computed by (k04 * k04) where dt = date '01.01.2020';
+        create descending index test_k04_partial_computed on test computed by (k04 * k04) where dt = date '{LITERAL_DATE}';
         commit;
         select * from v_index_info;
         drop table test;
@@ -253,13 +255,13 @@ def test_1(act: Action, tmp_user: User):
         -----------------------------------
         -- check ability to create inactive index:  unique + desc + partial:
         create table test(i03 int, dt date);
-        create unique descending index test_i03_partial_inactive inactive on test(i03) where dt = date '01.01.2020';
+        create unique descending index test_i03_partial_inactive inactive on test(i03) where dt = date '{LITERAL_DATE}';
         commit;
         select * from v_index_info;
         drop table test;
         -----------------------------------
         -- check ability to create inactive index:  unique + desc + computed by + partial:
-        create table test(i04 int, dt computed by ( dateadd(i04 day to date '01.01.2020') ) );
+        create table test(i04 int, dt computed by ( dateadd(i04 day to date '{LITERAL_DATE}') ) );
         create unique descending index test_i04_partial_computed_inactive inactive on test computed by (i04 * i04) where dt = (select min(dt) from test);
         commit;
         select * from v_index_info;
@@ -391,7 +393,7 @@ def test_1(act: Action, tmp_user: User):
 
     #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-    expected_stdout_4x = """
+    expected_stdout_4x = f"""
         RI_IDX_ID 1
         RI_IDX_NAME TEST_F01_SIMPLEST
         RI_REL_NAME TEST
@@ -1089,7 +1091,7 @@ def test_1(act: Action, tmp_user: User):
         Records affected: 0
     """
     
-    expected_stdout_5x = """
+    expected_stdout_5x = f"""
         RI_IDX_ID 1
         RI_IDX_NAME TEST_F01_SIMPLEST
         RI_REL_NAME TEST
@@ -1792,7 +1794,7 @@ def test_1(act: Action, tmp_user: User):
         (k04 * k04)
         BLOB_ID
         BLOB_ID
-        where dt = date '01.01.2020'
+        where dt = date '{LITERAL_DATE}'
         RS_FLD_NAME <null>
         RS_FLD_POS <null>
         RC_CONSTRAINT_NAME <null>
@@ -1944,7 +1946,7 @@ def test_1(act: Action, tmp_user: User):
         Records affected: 0
     """
 
-    expected_stdout_6x = """
+    expected_stdout_6x = f"""
         RI_IDX_ID 1
         RI_IDX_NAME TEST_F01_SIMPLEST
         RI_REL_NAME TEST
@@ -2722,7 +2724,7 @@ def test_1(act: Action, tmp_user: User):
         (k04 * k04)
         BLOB_ID
         BLOB_ID
-        where dt = date '01.01.2020'
+        where dt = date '{LITERAL_DATE}'
         RI_IDX_SCHEMA_NAME PUBLIC
         RI_FK_SCHEMA_NAME PUBLIC
         RS_FLD_NAME <null>
@@ -2818,7 +2820,7 @@ def test_1(act: Action, tmp_user: User):
         BLOB_ID
         BLOB_ID
         BLOB_ID
-        where dt = date '01.01.2020'
+        where dt = date '{LITERAL_DATE}'
         RI_IDX_SCHEMA_NAME PUBLIC
         RI_FK_SCHEMA_NAME PUBLIC
         RS_FLD_NAME I03
