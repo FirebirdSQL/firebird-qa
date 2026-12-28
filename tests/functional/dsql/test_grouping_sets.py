@@ -192,6 +192,7 @@ def _assert_sql_fails(act, sql, expected_gdscode, *, valid_group_by=None, expect
             cur.prepare(sql)
 
     error = exc_info.value
+    assert error.sqlcode == -104, str(error)
     assert error.sqlstate == '42000', str(error)
     assert expected_gdscode in error.gds_codes, str(error)
     if expected_detail:
@@ -2246,3 +2247,146 @@ def test_39_grouping_functions_inside_window_partition_clause(act: Action):
             (3, 1, None,    None,       220, 1, 1, 550),
         ],
     )
+
+
+@pytest.mark.version('>=6.0')
+def test_40_rollup_with_sum_and_row_number(act: Action):
+    # Keep SUM unwrapped. A CAST or an alias changes the dependency walk.
+    _assert_rows(
+        act,
+        'ROW_NUMBER alongside a regular aggregate',
+        """
+        select region, sum(amount), row_number() over (order by region nulls last)
+        from gs_regression_sales
+        group by rollup(region)
+        order by region nulls last
+        """,
+        [
+            ('EAST', 25, 1),
+            ('NORTH', 95, 2),
+            ('SOUTH', 70, 3),
+            (None, 190, 4),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_41_rollup_with_running_sum_of_sums(act: Action):
+    _assert_rows(
+        act,
+        'Window SUM includes the grand total after the detail rows',
+        """
+        select region, sum(amount),
+               sum(sum(amount)) over (order by grouping(region), region)
+        from gs_regression_sales
+        group by rollup(region)
+        order by region nulls last
+        """,
+        [
+            ('EAST', 25, 25),
+            ('NORTH', 95, 120),
+            ('SOUTH', 70, 190),
+            (None, 190, 380),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_42_grouping_in_window_filter(act: Action):
+    # GROUPING occurs only in FILTER. The real NULL region counts as a detail group.
+    _assert_rows(
+        act,
+        'Window FILTER excludes the grand total from the count',
+        """
+        select region, count(*) filter (where grouping(region) = 0) over ()
+        from gs_sales
+        group by rollup(region)
+        order by region nulls last
+        """,
+        [
+            ('EAST', 4),
+            ('NORTH', 4),
+            ('SOUTH', 4),
+            (None, 4),
+            (None, 4),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_43_correlated_subquery_references_rolled_up_column(act: Action):
+    _assert_rows(
+        act,
+        'The outer region becomes NULL in the grand total and matches no inner rows',
+        """
+        select s.region, sum(s.amount),
+               (select count(*) from gs_regression_sales s2 where s2.region = s.region)
+        from gs_regression_sales s
+        group by rollup(s.region)
+        order by s.region nulls last
+        """,
+        [
+            ('EAST', 25, 1),
+            ('NORTH', 95, 3),
+            ('SOUTH', 70, 2),
+            (None, 190, 0),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('function', ['GROUPING', 'GROUPING_ID'])
+@pytest.mark.parametrize('sql', [
+    pytest.param('update gs_invalid_sales set amount = {fn}(region)', id='update'),
+    pytest.param('insert into gs_invalid_sales (id, amount) values (6, {fn}(1))', id='insert'),
+    pytest.param(
+        'select 1 from gs_invalid_sales s join gs_invalid_sales s2 on {fn}(s.region) = 0',
+        id='join_on',
+    ),
+])
+def test_44_grouping_functions_rejected_in_dml_and_join(act: Action, function: str, sql: str):
+    _assert_sql_fails(act, sql.format(fn=function), ISC_DSQL_COMMAND_ERR, expected_detail=function)
+
+
+@pytest.mark.version('>=6.0')
+def test_45_rollup_invalid_order_by_reports_correct_clause(act: Action):
+    _assert_sql_fails(
+        act,
+        """
+        select region, sum(amount)
+        from gs_invalid_sales
+        group by rollup(region)
+        order by dept
+        """,
+        ISC_DSQL_AGG_COLUMN_ERR,
+        expected_detail='ORDER BY',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_46_grouping_id_error_reports_function_name(act: Action):
+    _assert_sql_fails(
+        act,
+        'select region, grouping_id(dept) from gs_invalid_sales group by region',
+        ISC_DSQL_COMMAND_ERR,
+        expected_detail='GROUPING_ID',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_47_rollup_preserves_parameter_bindings_on_reexecution(act: Action):
+    sql = """
+        select region, sum(amount) + cast(? as integer)
+        from gs_regression_sales
+        where amount >= ?
+        group by rollup(region)
+        order by region nulls last
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        with cur.prepare(sql) as stmt:
+            cur.execute(stmt, (1, 25))
+            assert cur.fetchall() == [('EAST', 26), ('NORTH', 61), ('SOUTH', 71), (None, 156)]
+
+            cur.execute(stmt, (2, 30))
+            assert cur.fetchall() == [('NORTH', 62), ('SOUTH', 72), (None, 132)]
