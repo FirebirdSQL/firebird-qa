@@ -12,10 +12,6 @@ NOTES:
     Bug has been fixed in #79b12a6 27.05.2026 19:13:23 ("Ensure base relation pages are filled when index to be marked for deletion")
     Confirmed problem on 6.0.0.1971-ee3e78b (27.05.2026 11:15:35).
     Checked on 6.0.0.1971-79b12a6.
-    [08.12.2026]
-    Changed for #9420: CREATE INDEX refuses an expression that depends on the session, and RDB$GET_CONTEXT
-    is one (https://github.com/FirebirdSQL/firebird/issues/9420). Index TEST_EVAL3 now uses CHAR_TO_UUID(s),
-    which also fails on the inserted string, so the same create / failed insert / rollback / drop sequence runs.
 """
 
 import pytest
@@ -50,7 +46,7 @@ def test_1(act: Action):
         rollback;
         drop index {TAB_NAME}_eval2;
          
-        create index {TAB_NAME}_eval3 on {TAB_NAME} computed by ( char_to_uuid(s) );
+        create index {TAB_NAME}_eval3 on {TAB_NAME} computed by ( rdb$get_context('SYSTEM', s ) );
         insert into {TAB_NAME}(id, s) values(2, 'KHREN_ZNAYET_4TO');
         rollback;
         drop index {TAB_NAME}_eval3;
@@ -81,10 +77,9 @@ def test_1(act: Action):
         -expression evaluation not supported
         -Argument for LOG10 must be positive
 
-        Statement failed, SQLSTATE = 42000
+        Statement failed, SQLSTATE = HY000
         Expression evaluation error for index "PUBLIC"."{TAB_NAME}_EVAL3" on table "PUBLIC"."{TAB_NAME}"
-        -expression evaluation not supported
-        -Human readable UUID argument for CHAR_TO_UUID must be of exact length 36
+        -Context variable 'KHREN_ZNAYET_4TO' is not found in namespace 'SYSTEM'
 
         Statement failed, SQLSTATE = 22012
         Expression evaluation error for index "PUBLIC"."{TAB_NAME}_EVAL4" on table "PUBLIC"."{TAB_NAME}"

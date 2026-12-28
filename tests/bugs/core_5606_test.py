@@ -22,11 +22,6 @@ NOTES:
     [27.04.2026] pzotov
     ::: 6x: FAILS. WAITING FOR FIX :::
     Sent report to FB-team, letter: 28.04.2026 00:13. Waiting for fix.
-    [08.12.2026]
-    Changed for #9420: CREATE INDEX in 6.x refuses an expression that depends on the session, and
-    RDB$GET_CONTEXT is one (https://github.com/FirebirdSQL/firebird/issues/9420). Index test_eval3 now uses
-    CHAR_TO_UUID(s), another built-in function that fails on the stored string, so the check that the error
-    names the index stays the same on every version. Red on 3.0.14 (no index name), green on 4.0.7, 5.0.4.
 """
 
 import pytest
@@ -52,7 +47,7 @@ test_script = """
     rollback;
     drop index test_eval2;
 
-    create index test_eval3 on test computed by ( char_to_uuid(s) );
+    create index test_eval3 on test computed by ( rdb$get_context('SYSTEM', s ) );
     insert into test(id, s) values(2, 'FOO_&_BAR');
     rollback;
     drop index test_eval3;
@@ -82,10 +77,9 @@ expected_stdout_5x = """
     Expression evaluation error for index "TEST_EVAL2" on table "TEST"
     -expression evaluation not supported
     -Argument for LOG10 must be positive
-    Statement failed, SQLSTATE = 42000
+    Statement failed, SQLSTATE = HY000
     Expression evaluation error for index "TEST_EVAL3" on table "TEST"
-    -expression evaluation not supported
-    -Human readable UUID argument for CHAR_TO_UUID must be of exact length 36
+    -Context variable 'FOO_&_BAR' is not found in namespace 'SYSTEM'
     Statement failed, SQLSTATE = 22012
     Expression evaluation error for index "TEST_EVAL4" on table "TEST"
     -arithmetic exception, numeric overflow, or string truncation
@@ -105,10 +99,9 @@ expected_stdout_6x = """
     Expression evaluation error for index "PUBLIC"."TEST_EVAL2" on table "PUBLIC"."TEST"
     -expression evaluation not supported
     -Argument for LOG10 must be positive
-    Statement failed, SQLSTATE = 42000
+    Statement failed, SQLSTATE = HY000
     Expression evaluation error for index "PUBLIC"."TEST_EVAL3" on table "PUBLIC"."TEST"
-    -expression evaluation not supported
-    -Human readable UUID argument for CHAR_TO_UUID must be of exact length 36
+    -Context variable 'FOO_&_BAR' is not found in namespace 'SYSTEM'
     Statement failed, SQLSTATE = 22012
     Expression evaluation error for index "PUBLIC"."TEST_EVAL4" on table "PUBLIC"."TEST"
     -arithmetic exception, numeric overflow, or string truncation
