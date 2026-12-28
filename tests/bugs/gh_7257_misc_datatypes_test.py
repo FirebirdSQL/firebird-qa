@@ -14,15 +14,12 @@ NOTES:
         This occurs at least for: Python 3.11.2 / pytest: 7.4.4 / firebird.driver: 1.10.6 / Firebird.Qa: 0.19.3
         The reason of that was explained by Vlad, 26.10.24 17:42 ("oddities when use instances of selective statements").
         Checked on 6.0.0.409, 5.0.1.1469
-    [04.07.2025] pzotov
-        Separated expected output for FB major versions prior/since 6.x.
-        No substitutions are used to suppress schema and quotes. Discussed with dimitr, 24.06.2025 12:39.
-        Checked on 6.0.0.863; 5.0.3.1668.
     [08.12.2026]
         Changed for #9420: CREATE INDEX in 6.x refuses an expression or condition that depends on the session
         (https://github.com/FirebirdSQL/firebird/issues/9420). The 'date' pass used "where f01 = current_date";
         it now uses date '01.01.2020'. The random dates are in 2000-2002, so 10 rows still match.
         The refusal itself is checked in tests/bugs/gh_9420_test.py.
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265.
 """
 
 import pytest
