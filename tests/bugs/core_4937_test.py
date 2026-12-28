@@ -2,27 +2,23 @@
 
 """
 ID:          issue-5228
-ISSUE:       5228
-TITLE:       View/subselect with "union" does not use computed index
+ISSUE:       https://github.com/FirebirdSQL/firebird/issues/5228
+TITLE:       View/subselect with "union" does not use computed index(CORE-4937)
 DESCRIPTION:
     Difference was found between 2.5.5.26916 and 2.5.5.26933 snapshots.
     Also, on 3.0.0.32052 there was no NR.
-    Current QA suit cann not be used for check such ancient versions.
-JIRA:        CORE-4937
+    Current QA suite can not be used for check such ancient versions.
 NOTES:
-    [23.06.2026]
-    Refactored: removed (extremely) old code that determines number of NR and IR via MON$ tables.
-    We can obtain such values just by querying con.info.get_table_access_stats().
-    We do *not* check and compare execution plans because they can change in the future and for this test
-    it is enough only to check that NR-value in all cases is zero.
+    [08.12.2026] andrevanzuydam, pzotov
+    See https://github.com/FirebirdSQL/firebird/issues/9420
+    Changed for "#9420: CREATE INDEX in 6.x refuses an expression that depends on the session", and
+    CURRENT_TIMESTAMP is one of such cases.
+    The computed column, the index and the data now use a fixed timestamp TIMESTAMP_LITERAL instead
+    of the current time.
 
-    Checked on 6.0.0.2023; 5.0.5.1837; 4.0.8.3286; 3.0.15.33867
-
-    [08.12.2026]
-    Changed for #9420: CREATE INDEX in 6.x refuses an expression that depends on the session, and
-    CURRENT_TIMESTAMP is one (https://github.com/FirebirdSQL/firebird/issues/9420). The computed column,
-    the index and the data now use a fixed moment (timestamp '2025-01-01 00:00:00') instead of the current
-    time; the index expression still matches the computed column, which is what this test is about.
+    [28.12.2026] pzotov
+    Prior version of this test was replaced: the problem shown in issue has no link with PR#9420.
+    Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c.
 """
 
 import pytest
@@ -31,6 +27,7 @@ from firebird.driver import DatabaseError
 
 #################
 ROWS_TO_ADD = 200
+TIMESTAMP_LITERAL = '2025-01-01 00:00:00'
 #################
 
 init_script = f"""
@@ -40,7 +37,7 @@ init_script = f"""
     recreate table test1 (id int not null primary key, tms timestamp default current_timestamp);
     recreate table test2 (id int not null primary key, tms timestamp default current_timestamp);
 
-    alter table test1 add occurred int computed by (case when tms < timestamp '2025-01-01 00:00:00' then 1 else 0 end);
+    alter table test1 add occurred int computed by (case when tms < timestamp '{TIMESTAMP_LITERAL}' then 1 else 0 end);
 
     alter table test2 add occurred int;
 
@@ -48,7 +45,7 @@ init_script = f"""
     commit;
 
     insert into test1(id, tms)
-    select n.m * t.i, dateadd( n.m * t.i minute to timestamp '2025-01-01 00:00:00' )
+    select n.m * t.i, dateadd( n.m * t.i minute to timestamp '{TIMESTAMP_LITERAL}' )
     from (
         select row_number()over() i from rdb$types rows {ROWS_TO_ADD}
     ) t
@@ -57,10 +54,10 @@ init_script = f"""
     insert into test2(id, tms) select id, tms
     from test1
     ;
-    update test2 set occurred = iif(tms < timestamp '2025-01-01 00:00:00',1,0);
+    update test2 set occurred = iif(tms < timestamp '{TIMESTAMP_LITERAL}',1,0);
     commit;
 
-    create index t1_computed on test1 computed by (case when tms < timestamp '2025-01-01 00:00:00' then 1 else 0 end);
+    create index t1_computed on test1 computed by (case when tms < timestamp '{TIMESTAMP_LITERAL}' then 1 else 0 end);
     create index t2_regular on test2(occurred);
     commit;
 
@@ -68,7 +65,7 @@ init_script = f"""
 db = db_factory(init = init_script)
 act = python_act('db')
 
-@pytest.mark.version('>=3')
+@pytest.mark.version('>=3.0')
 def test_1(act: Action, capsys):
     q_list = (
        'select count(*) from (select * from test1 union select * from test2) where occurred = 1',
