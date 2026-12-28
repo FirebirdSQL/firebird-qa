@@ -1,7 +1,8 @@
 #coding:utf-8
 
 """
-ID:          table.alter.format-after-failed-ddl
+ID:          issue-9517
+ISSUE:       https://github.com/FirebirdSQL/firebird/issues/9517
 TITLE:       ALTER COLUMN TYPE keeps its new record format when a later DDL on the table fails
 DESCRIPTION:
     With AUTODDL OFF, ALTER TABLE ... ALTER ... TYPE widens a column, then a DDL statement on the same
@@ -12,10 +13,14 @@ DESCRIPTION:
     6.0 makes the new format when a statement first loads the table. When that statement is the DDL
     that fails, its savepoint undoes the new format, and the COMMIT then keeps the new column type
     in RDB$FIELDS with the old record format: RDB$FORMAT stays 1 and the wider value is refused.
+    The test runs in two steps and reads the rows only once RDB$FORMAT is right: without the fix,
+    reading them fails with "Format 3 missing", and after that the database shutdown at the last
+    detach hangs, which would stop the whole run.
 NOTES:
     Confirmed on 6.0.0.2626-1e3faa8d16: RDB$FORMAT 1, "string right truncation, expected length 10,
     actual 15" and "Format 3 missing for relation". 5.0.4, 4.0.7 and 3.0.14 fail the COMMIT instead and
     roll the transaction back.
+    On 6.0.0.2626-1e3faa8d16 the first step fails and the test ends without a hang.
 """
 
 import pytest
@@ -25,13 +30,16 @@ db = db_factory()
 
 act = isql_act('db', substitutions = [('[ \t]+', ' ')])
 
-expected_stdout = """
+expected_format = """
     Statement failed, SQLSTATE = 23000
     unsuccessful metadata update
     -ALTER TABLE "PUBLIC"."TEST" failed
     -violation of PRIMARY or UNIQUE KEY constraint "TEST_S" on table "PUBLIC"."TEST"
     -Problematic key value is ("S" = 'a')
     RDB$FORMAT 2
+"""
+
+expected_rows = """
     ID 1
     S a
     ID 2
@@ -44,6 +52,7 @@ expected_stdout = """
 
 @pytest.mark.version('>=6.0')
 def test_1(act: Action):
+    # Step 1: the failed DDL, the COMMIT, and the record format seen from a new attachment.
     test_sql = f"""
         set autoddl off;
         create table test (id int, s varchar(10));
@@ -58,9 +67,18 @@ def test_1(act: Action):
         connect '{act.db.dsn}' user '{act.db.user}' password '{act.db.password}';
         set list on;
         select rdb$format from rdb$relations where rdb$relation_name = upper('test');
+    """
+    act.expected_stdout = expected_format
+    act.isql(switches = ['-q'], input = test_sql, combine_output = True)
+    assert act.clean_stdout == act.clean_expected_stdout
+    act.reset()
+
+    # Step 2, only with the right format: a wider value stored and every row read back.
+    test_sql = """
+        set list on;
         insert into test (id, s) values (4, '123456789012345');
         select id, s from test order by id;
     """
-    act.expected_stdout = expected_stdout
+    act.expected_stdout = expected_rows
     act.isql(switches = ['-q'], input = test_sql, combine_output = True)
     assert act.clean_stdout == act.clean_expected_stdout
