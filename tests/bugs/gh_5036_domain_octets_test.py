@@ -3,15 +3,15 @@
 """
 ID:          issue-5036-domain-octets
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/5036
-JIRA:        CORE-4730
-TITLE:       A UTF8 column can't lose bytes when it changes to NONE through a domain, or to OCTETS
+TITLE:       A UTF8 column can not lose bytes when it changes to NONE through a domain, or to OCTETS
 DESCRIPTION:
-    Two cases that gh_5036_test.py doesn't cover: the change made through a domain, which is the form
-    in the original ticket, and the change to OCTETS. A VARCHAR(8) CHARACTER SET UTF8 column holds up
-    to 32 bytes. NONE and OCTETS keep the stored bytes, one character per byte, so changing it to a
-    domain of VARCHAR(15) CHARACTER SET NONE, or to VARCHAR(15) CHARACTER SET OCTETS, must be refused
-    with "must be at least 32 characters", and the rows must read back unchanged. A change to 32
-    characters, through a domain or to OCTETS, is still allowed and keeps every byte.
+    Two cases that gh_5036_test.py doesn't cover:
+    1) the change made through a domain, which is the form in the original ticket, and
+    2) the change to OCTETS. A VARCHAR(8) CHARACTER SET UTF8 column holds up to 32 bytes.
+    NONE and OCTETS keep the stored bytes, one character per byte, so changing it to a domain of VARCHAR(15) CHARACTER SET NONE,
+    or to VARCHAR(15) CHARACTER SET OCTETS, must be refused  with "must be at least 32 characters", and the rows must read back
+    unchanged.
+    A change to 32 characters, through a domain or to OCTETS, is still allowed and keeps every byte.
 NOTES:
     Confirmed bug on 6.0.0.1450-cbc687dbe7, before the fix 991799369 (FirebirdSQL/firebird#9430): both
     changes to 15 characters are accepted, and the 16-byte row then reads back as 15 bytes.
