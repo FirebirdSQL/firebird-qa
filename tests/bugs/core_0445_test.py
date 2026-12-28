@@ -22,7 +22,6 @@ DESCRIPTION:
     Two statements that already work are kept as controls: a column and a table that share
     the quoted name "ORDER", the table qualified after the column has been read.
 JIRA:        CORE-445
-FBTEST:      bugs.core_0445
 NOTES:
     gpre is taken from the server's bin directory, like isql and gbak; the test is skipped
     where the install has no gpre. gpre attaches to the test database at preprocessing time,
@@ -105,15 +104,20 @@ def test_1(act: Action, tmp_epp: Path, tmp_c: Path, capsys):
         if tmp_c.exists():
             tmp_c.unlink()
         # A confused gpre can repeat one error forever, so don't wait on it for long.
-        result = subprocess.run([str(gpre), '-c', '-n'] + switch +
-                                ['-user', act.db.user, '-password', act.db.password,
-                                 str(tmp_epp), str(tmp_c)],
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
-        for line in result.stdout.splitlines():
+        try:
+            result = subprocess.run([str(gpre), '-c', '-n'] + switch +
+                                    ['-user', act.db.user, '-password', act.db.password,
+                                     str(tmp_epp), str(tmp_c)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+            gpre_output, gpre_exit = result.stdout, result.returncode
+        except subprocess.TimeoutExpired as e:
+            gpre_output = e.output.decode(errors='replace') if isinstance(e.output, bytes) else (e.output or '')
+            gpre_exit = 'none, gpre timed out after 60 s'
+        for line in gpre_output.splitlines():
             if '(E)' in line:
                 # "(E) <file>:<line>: <message>" - keep the message only
                 print('gpre error:', re.sub(r'.*\(E\)\s*\S+:\d+:\s*', '', line))
-        print('gpre exit code:', result.returncode)
+        print('gpre exit code:', gpre_exit)
 
         generated = tmp_c.read_text() if tmp_c.exists() else ''
         for w in C_STRINGS:
