@@ -11,6 +11,10 @@ DESCRIPTION:
     main file and must reuse those pages. Test compares MON$DATABASE.MON$PAGES (the main file) before
     the new table and after it; up to 50 pages are allowed for the growth of the system tables.
 NOTES:
+    At the default page size of 8192, one table of 20000 such rows takes 158 pages on 6.0.0.2626
+    (214 on 5.0.4): the 150 page limit of gh_9496_test.py is just under one table, the 50 page
+    limit of gh_9496_move_test.py about a third of one. With another page size or row count,
+    measure one table the same way (MON$PAGES before and after) and scale both limits from it.
     On 6.0 master 370a178c83 the new table grows the main file by about 160 pages (the old copy is
     never freed, gfix -v -full reports its pages as orphans): the move's commit marker in RDB$PAGES
     is taken as rolled back because the table still exists, and erased.

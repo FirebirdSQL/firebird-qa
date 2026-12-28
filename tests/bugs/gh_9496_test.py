@@ -11,6 +11,10 @@ DESCRIPTION:
     reuse those pages. Test compares MON$DATABASE.MON$PAGES after the first ten cycles and after the second
     ten; up to 150 pages (one such table) are allowed for the growth of the system tables.
 NOTES:
+    At the default page size of 8192, one table of 20000 such rows takes 158 pages on 6.0.0.2626
+    (214 on 5.0.4): the 150 page limit of gh_9496_test.py is just under one table, the 50 page
+    limit of gh_9496_move_test.py about a third of one. With another page size or row count,
+    measure one table the same way (MON$PAGES before and after) and scale both limits from it.
     Confirmed on 6.0.0.2610 (ab8ca77377) and at 370a178c83: the second ten cycles grow the database from
     1843 to 3443 pages, the RDB$PAGES rows of the dropped tables are erased but their pages are never freed,
     and gfix -v -full reports them as orphans. Same at cbc687dbe7 (merge of branch 'metacache'); at its
