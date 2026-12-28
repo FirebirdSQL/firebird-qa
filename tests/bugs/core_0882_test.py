@@ -1,25 +1,27 @@
 #coding:utf-8
-
 """
 ID:          issue-1275
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/1275
-TITLE:       No exception on revoking role without admin-option
+TITLE:       No exception on revoking role without admin-option (CORE-882)
 DESCRIPTION:
     The reporter's setup: ROLE_1 is granted to user U1 WITH ADMIN OPTION, ROLE_2 without it.
     As U1, granting and revoking ROLE_1 to/from U2 works, and granting ROLE_2 fails.
     Then SYSDBA grants ROLE_2 to U2, and U1 tries to revoke it. That revoke used to do nothing,
     silently: now it must fail (U1 is not the grantor and has no admin option) and ROLE_2 must
     stay granted to U2.
-JIRA:        CORE-882
 NOTES:
-    The error says "is not grantor", not "no admin option": the role-to-user revoke check accepts the
-    grantor, the role owner, a user with ADMIN OPTION or the GRANT_REVOKE_ON_ANY_OBJECT privilege.
-    Fixed by f9b7195280 ("Fixed CORE-1083 - engine silently ignored attempt to revoke privilege", 2.1.0).
-    No build older than 2.1 was available to confirm the bug.
-    Checked on 6.0.0.2550-427c899009 (this test); 5.0.4.1812 and 3.0.8.33535 (the test's script, embedded
-    isql); 2.5.9.27139 (same script by hand: same result, messages without the "-GRANT/REVOKE failed" line).
-    SQL schema name (6.0+), single and double quotes are suppressed in the output, see
-    $QA_HOME/README.substitutions.md.
+    [07.12.2026] andrevanzuydam
+        The error says "is not grantor", not "no admin option": the role-to-user revoke check accepts the
+        grantor, the role owner, a user with ADMIN OPTION or the GRANT_REVOKE_ON_ANY_OBJECT privilege.
+        Fixed by f9b7195280 ("Fixed CORE-1083 - engine silently ignored attempt to revoke privilege", 2.1.0).
+        No build older than 2.1 was available to confirm the bug.
+        Checked on 6.0.0.2550-427c899009 (this test); 5.0.4.1812 and 3.0.8.33535 (the test's script, embedded
+        isql); 2.5.9.27139 (same script by hand: same result, messages without the "-GRANT/REVOKE failed" line).
+        SQL schema name (6.0+), single and double quotes are suppressed in the output, see $QA_HOME/README.substitutions.md.
+    [28.12.2026] pzotov
+        ::: NOTE ::: Usage of substitutions from `$QA_HOME/README.substitutions.md` in order to suppressed schema names
+        was deprecated by dimitr. Currently this test left unchanged but later it must be re-implemented.
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 import pytest
