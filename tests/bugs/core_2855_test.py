@@ -3,22 +3,23 @@
 """
 ID:          issue-3240
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/3240
-TITLE:       Error when computed fields have others computed fields dependencies
+TITLE:       Error when computed fields have others computed fields dependencies (CORE-2855)
 DESCRIPTION:
     The report's table: six computed columns, each a simple CASE with ten WHENs on the column before it.
     Up to 2.5 the operand of a simple CASE was compiled once per WHEN, so the chain grew about ten times
     per level and CREATE TABLE failed with "request size limit exceeded". Now the table must be created,
     and a row on a WHEN branch (3) and one on the ELSE branch (42) must come through all six levels.
-JIRA:        CORE-2855
 NOTES:
-    Only the simple CASE form from the report is covered. The same chain written as a searched CASE
-    ("case when value_calc1 = 1 then 1 ...") still hits the request size limit on 6.0; dimitr called
-    that cost a misuse of computed fields rather than a bug.
-    Fixed by bf77761d84 ("Refactored COALESCE, DECODE and (simple) CASE, using new BLR verbs"), first
-    released in 3.0.0: blr_decode evaluates the CASE operand once.
-    Confirmed bug on 2.5.9.27139 (jacobalberty/firebird:2.5.9-ss): CREATE TABLE fails with
-    "request size limit exceeded".
-    Checked on 3.0.8 (firebirdsql/firebird:3.0.8, embedded isql) and 6.0.0.2550 (master).
+    [07.12.2026] andrevanzuydam
+        Only the simple CASE form from the report is covered. The same chain written as a searched CASE
+        ("case when value_calc1 = 1 then 1 ...") still hits the request size limit on 6.0; dimitr called
+        that cost a misuse of computed fields rather than a bug.
+        Fixed by bf77761d84 ("Refactored COALESCE, DECODE and (simple) CASE, using new BLR verbs"), first
+        released in 3.0.0: blr_decode evaluates the CASE operand once.
+        Confirmed bug on 2.5.9.27139: CREATE TABLE fails with "request size limit exceeded".
+        Checked on 3.0.8 (embedded isql) and 6.0.0.2550.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 import pytest
