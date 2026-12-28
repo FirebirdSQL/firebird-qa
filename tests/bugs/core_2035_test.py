@@ -3,8 +3,7 @@
 """
 ID:          issue-2472
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/2472
-JIRA:        CORE-2035
-TITLE:       Dependent computed by fields not exported correctly
+TITLE:       Dependent computed by fields not exported correctly (CORE-2035)
 DESCRIPTION:
     The reporter's ORDERS / ORDER_ITEMS: ORDERS gets, after both tables exist, a computed column that reads
     ORDER_ITEMS (whose own computed columns read each other). 'isql -x' put the full COMPUTED BY expression into
@@ -12,13 +11,15 @@ DESCRIPTION:
     Test extracts the metadata, replays it into a second, empty database - which must give no errors - then fills
     both tables there and checks that every computed column evaluates.
 NOTES:
-    Guarded precondition: ORDERS must be extracted before ORDER_ITEMS, otherwise there is no forward reference
-    and the test would pass for the wrong reason.
-    Fixed in 3.0.0 by 44cf5c717b ("Fixed CORE-5089 - Metadata extration (ISQL -X)"): CREATE TABLE gets
-    COMPUTED BY (NULL) and a later "Computed fields" section sets the expressions with ALTER TABLE.
-    Confirmed bug on 2.5.9.27139: replaying the extracted script fails on CREATE TABLE ORDERS
-    (Table unknown ORDER_ITEMS), so ORDERS is missing in the copy and the check script fails on it.
-    Checked on 6.0.0.2550-427c899 (master); the same round trip on 5.0.4.1812, 4.0.7.3271, 3.0.14.33856.
+    [07.12.2026] andrevanzuydam
+        Guarded precondition: ORDERS must be extracted before ORDER_ITEMS, otherwise there is no forward reference
+        and the test would pass for the wrong reason.
+        Fixed in 3.0.0 by 44cf5c717b ("Fixed CORE-5089 - Metadata extration (ISQL -X)"): CREATE TABLE gets
+        COMPUTED BY (NULL) and a later "Computed fields" section sets the expressions with ALTER TABLE.
+        Confirmed bug on 2.5.9.27139: replaying the extracted script fails on CREATE TABLE ORDERS
+        (Table unknown ORDER_ITEMS), so ORDERS is missing in the copy and the check script fails on it.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 import re
