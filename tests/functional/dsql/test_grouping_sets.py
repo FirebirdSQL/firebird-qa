@@ -2,9 +2,11 @@
 
 """
 ID:          functional.dsql.grouping_sets
+ISSUE:       5283
 TITLE:       GROUPING SETS, ROLLUP, CUBE, GROUPING_ID, window functions and positional ORDER BY regressions
 DESCRIPTION:
-  Functional coverage for the GROUP BY extensions GROUPING SETS, ROLLUP and CUBE.
+  Covers GROUPING SETS, ROLLUP and CUBE as implemented in FirebirdSQL/firebird#9029.
+  See also https://github.com/FirebirdSQL/firebird/issues/1016.
 
   The test data intentionally contains:
     * several normal dimension values,
@@ -26,13 +28,13 @@ DESCRIPTION:
   PSQL assertions verify that lowered GROUP BY extensions compile into ordinary
   BLR for stored procedures, triggers and EXECUTE BLOCK.
 NOTES:
-  Adjust the version marker below if GROUPING SETS is introduced in a different
-  Firebird major/minor version in your branch.
+  Checked on Firebird 6.0.0.2627 (40e9f7488e), Windows x64 Debug, SuperServer.
 """
 
 from decimal import Decimal
 
 import pytest
+from firebird.driver import DatabaseError
 from firebird.qa import *
 
 
@@ -178,15 +180,22 @@ def _assert_rows(act, label, sql, expected):
     )
 
 
-def _assert_sql_fails(act, sql):
-    """Prepare/execute SQL and require an engine-side failure."""
+def _assert_sql_fails(act, sql, expected_gdscode, *, valid_group_by=None, expected_detail=None):
+    """Check that the statement fails at prepare time for the expected reason."""
     with act.db.connect() as con:
         cur = con.cursor()
-        with pytest.raises(Exception) as exc_info:
-            cur.execute(sql)
-            cur.fetchall()
+        if valid_group_by:
+            # An engine without the extension can also report an unknown token.
+            cur.prepare(f'select count(*) from gs_invalid_sales group by {valid_group_by}').free()
 
-    assert str(exc_info.value), 'Expected a non-empty diagnostic for rejected SQL.'
+        with pytest.raises(DatabaseError) as exc_info:
+            cur.prepare(sql)
+
+    error = exc_info.value
+    assert error.sqlstate == '42000', str(error)
+    assert expected_gdscode in error.gds_codes, str(error)
+    if expected_detail:
+        assert expected_detail in str(error)
 
 
 def _grouping_id(*flags):
@@ -300,12 +309,18 @@ def _expected_mixed_grouping_rows_without_grouping_id():
     return expected
 
 
+ISC_DSQL_TOKEN_UNK_ERR = 335544634
+ISC_DSQL_COMMAND_ERR = 335544570
+ISC_DSQL_AGG_COLUMN_ERR = 335544824
+
+
 INVALID_EXTENSION_PLACEMENT = [
     pytest.param(
         """
         select rollup(region)
         from gs_invalid_sales
         """,
+        'rollup(region)',
         id='rollup_in_select_list',
     ),
     pytest.param(
@@ -313,6 +328,7 @@ INVALID_EXTENSION_PLACEMENT = [
         select cube(region, dept)
         from gs_invalid_sales
         """,
+        'cube(region, dept)',
         id='cube_in_select_list',
     ),
     pytest.param(
@@ -321,6 +337,7 @@ INVALID_EXTENSION_PLACEMENT = [
         from gs_invalid_sales
         where rollup(region) is not null
         """,
+        'rollup(region)',
         id='rollup_in_where',
     ),
     pytest.param(
@@ -329,6 +346,7 @@ INVALID_EXTENSION_PLACEMENT = [
         from gs_invalid_sales
         order by cube(region, dept)
         """,
+        'cube(region, dept)',
         id='cube_in_order_by',
     ),
     pytest.param(
@@ -338,6 +356,7 @@ INVALID_EXTENSION_PLACEMENT = [
         group by region
         having grouping sets ((region)) is not null
         """,
+        'grouping sets ((region))',
         id='grouping_sets_in_having_expression',
     ),
 ]
@@ -350,6 +369,7 @@ INVALID_GROUP_BY_SYNTAX = [
         from gs_invalid_sales
         group by grouping sets region
         """,
+        'grouping sets ((region))',
         id='grouping_sets_without_parenthesized_list',
     ),
     pytest.param(
@@ -358,6 +378,7 @@ INVALID_GROUP_BY_SYNTAX = [
         from gs_invalid_sales
         group by grouping sets ((region),)
         """,
+        'grouping sets ((region))',
         id='grouping_sets_trailing_comma',
     ),
     pytest.param(
@@ -366,6 +387,7 @@ INVALID_GROUP_BY_SYNTAX = [
         from gs_invalid_sales
         group by rollup(region,)
         """,
+        'rollup(region)',
         id='rollup_trailing_comma',
     ),
     pytest.param(
@@ -374,6 +396,7 @@ INVALID_GROUP_BY_SYNTAX = [
         from gs_invalid_sales
         group by cube(, region, dept)
         """,
+        'cube(region, dept)',
         id='cube_leading_comma',
     ),
     pytest.param(
@@ -382,6 +405,7 @@ INVALID_GROUP_BY_SYNTAX = [
         from gs_invalid_sales
         group by grouping sets ()
         """,
+        'grouping sets (())',
         id='empty_grouping_sets_list',
     ),
 ]
@@ -393,6 +417,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         select grouping(region)
         from gs_invalid_sales
         """,
+        'is only allowed with ROLLUP, CUBE or GROUPING SETS',
         id='grouping_without_extended_group_by',
     ),
     pytest.param(
@@ -401,6 +426,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         from gs_invalid_sales
         group by region
         """,
+        'is only allowed with ROLLUP, CUBE or GROUPING SETS',
         id='grouping_argument_not_in_extended_grouping',
     ),
     pytest.param(
@@ -409,6 +435,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         from gs_invalid_sales
         group by region
         """,
+        'is only allowed with ROLLUP, CUBE or GROUPING SETS',
         id='grouping_id_without_extended_grouping',
     ),
     pytest.param(
@@ -417,6 +444,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         from gs_invalid_sales
         group by cube(region)
         """,
+        'argument must match a grouping expression',
         id='grouping_id_argument_missing_from_grouping_item',
     ),
     pytest.param(
@@ -425,6 +453,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         from gs_invalid_sales
         group by cube(region)
         """,
+        'argument must match a grouping expression',
         id='grouping_id_expression_not_matching_grouping_expression',
     ),
     pytest.param(
@@ -433,6 +462,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         from gs_invalid_sales
         group by cube(region)
         """,
+        'argument must match a grouping expression',
         id='multiargument_grouping_argument_missing_from_grouping_item',
     ),
     pytest.param(
@@ -442,6 +472,7 @@ INVALID_GROUPING_FUNCTION_USAGE = [
         where grouping(region) = 0
         group by rollup(region)
         """,
+        'is not allowed in the WHERE clause',
         id='grouping_function_in_where',
     ),
 ]
@@ -1089,27 +1120,33 @@ def test_10_positional_order_by_with_alias_collision(act: Action):
 
 
 @pytest.mark.version('>=6.0')
-@pytest.mark.parametrize('sql', INVALID_EXTENSION_PLACEMENT)
-def test_11_grouping_extensions_rejected_outside_group_by(act: Action, sql: str):
-    _assert_sql_fails(act, sql)
+@pytest.mark.parametrize('sql, valid_group_by', INVALID_EXTENSION_PLACEMENT)
+def test_11_grouping_extensions_rejected_outside_group_by(
+    act: Action, sql: str, valid_group_by: str,
+):
+    _assert_sql_fails(act, sql, ISC_DSQL_TOKEN_UNK_ERR, valid_group_by=valid_group_by)
 
 
 @pytest.mark.version('>=6.0')
-@pytest.mark.parametrize('sql', INVALID_GROUP_BY_SYNTAX)
-def test_12_malformed_group_by_extension_syntax_is_rejected(act: Action, sql: str):
-    _assert_sql_fails(act, sql)
+@pytest.mark.parametrize('sql, valid_group_by', INVALID_GROUP_BY_SYNTAX)
+def test_12_malformed_group_by_extension_syntax_is_rejected(
+    act: Action, sql: str, valid_group_by: str,
+):
+    _assert_sql_fails(act, sql, ISC_DSQL_TOKEN_UNK_ERR, valid_group_by=valid_group_by)
 
 
 @pytest.mark.version('>=6.0')
-@pytest.mark.parametrize('sql', INVALID_GROUPING_FUNCTION_USAGE)
-def test_13_invalid_grouping_and_grouping_id_usage_is_rejected(act: Action, sql: str):
-    _assert_sql_fails(act, sql)
+@pytest.mark.parametrize('sql, expected_detail', INVALID_GROUPING_FUNCTION_USAGE)
+def test_13_invalid_grouping_and_grouping_id_usage_is_rejected(
+    act: Action, sql: str, expected_detail: str,
+):
+    _assert_sql_fails(act, sql, ISC_DSQL_COMMAND_ERR, expected_detail=expected_detail)
 
 
 @pytest.mark.version('>=6.0')
 @pytest.mark.parametrize('sql', INVALID_GROUP_BY_SEMANTICS)
 def test_14_extended_group_by_does_not_relax_standard_group_by_rules(act: Action, sql: str):
-    _assert_sql_fails(act, sql)
+    _assert_sql_fails(act, sql, ISC_DSQL_AGG_COLUMN_ERR)
 
 
 @pytest.mark.version('>=6.0')
