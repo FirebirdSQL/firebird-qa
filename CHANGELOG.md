@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   length, `None` for an empty sequence. The sequence is not modified. Test files
   must use this function instead of defining their own local copies.
 
+### Fixed
+
+- Crash with pytest 9 and `-vv`: the terminal reporter passed the report's `nodeid`
+  string where pytest 9 expects a `NodeId` (`report.id`), which stopped the run with
+  INTERNALERROR after the first test. pytest 7.4 and 8 work as before.
+- Docker image pins `pytest<9`. On Ubuntu 22.04 (Python 3.10) it can only install
+  firebird-qa 0.20.2, which has the crash above.
+
 ## [0.22.2] - 2026-03-27
 
 ### Fixed
