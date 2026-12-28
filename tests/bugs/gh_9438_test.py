@@ -21,6 +21,9 @@ DESCRIPTION:
 NOTES:
     Confirmed bug on 6.0.0.2561-52d10d4ff8: every count except the controls was one row short.
     Checked on 6.0.0.2561 with the fix.
+    The expected output pins all 31 plans on purpose: a count only means something if its query
+    uses the index. An unrelated optimizer change that alters one of these plans fails the test,
+    and the plan here then needs updating.
 """
 
 import pytest
