@@ -10,9 +10,9 @@ DESCRIPTION:
     statements, then counts the rows such conditions find: each must find the row it names.
 JIRA:        CORE-4534
 NOTES:
-    Confirmed bug on 6.0.0.SNAPSHOT_BUILD-b84db08316: the plans use INDEX () and the counts below
+    Confirmed bug on 6.0.0.2575-b84db08316: the plans use INDEX () and the counts below
     are 0 instead of 1.
-    Checked on 6.0.0.SNAPSHOT_BUILD with the fix.
+    Checked on 6.0.0.2575 with the fix.
 """
 
 import pytest
