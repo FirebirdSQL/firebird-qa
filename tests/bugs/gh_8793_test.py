@@ -6,19 +6,20 @@ ISSUE:       https://github.com/FirebirdSQL/firebird/pull/8793
 TITLE:       Fix gbak output some errors and warnings to stderr instead of stdout
 DESCRIPTION:
 NOTES:
-    [26.03.2026] pzotov
+    [27.03.2026] pzotov
         Problem detected when make restore using FBSVCMGR: lost part of message that was in STDOUT before this fix.
         (see https://github.com/FirebirdSQL/firebird/pull/8793#issuecomment-4129482729).
-    [27.03.2026] pzotov
-        Added check for FBSVCMGR.
-
-    Confirmed problem on 6.0.0.1835
-    Checked on 6.0.0.1843, 6.0.0.1858.
-    [08.12.2026]
+        Confirmed problem on 6.0.0.1835
+        Checked on 6.0.0.1843, 6.0.0.1858.
+    [08.12.2026] andrevanzuydam
         Changed for #9420: CREATE INDEX no longer accepts an expression that depends on the session
         (RDB$GET_CONTEXT here), see https://github.com/FirebirdSQL/firebird/issues/9420.
         The index now takes its key from a table (scalar subquery) that is changed after the index is built,
         so restore still fails to build it, with the same messages.
+    [28.12.2026] pzotov
+        Replacement was suggested in https://github.com/FirebirdSQL/firebird-qa/pull/80 
+        Prior version of this test was replaced: the problem shown in the issue #8793 has no link with PR#9420.
+        Checked on 6.0.0.2626-1e3faa8
 """
 import locale
 import re
