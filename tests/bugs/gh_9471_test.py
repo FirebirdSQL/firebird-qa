@@ -10,7 +10,7 @@ DESCRIPTION:
     null type. Test renames a column and widens it in one statement, then stores a value that needs
     the new length.
 NOTES:
-    Confirmed crash (SIGSEGV) on 6.0.0.SNAPSHOT_BUILD-b84db08316; 3.0.14, 4.0.7 and 5.0.4 run it.
+    Confirmed crash (SIGSEGV) on 6.0.0.2575-b84db08316; 3.0.14, 4.0.7 and 5.0.4 run it.
 """
 
 import pytest
