@@ -314,6 +314,7 @@ def _expected_mixed_grouping_rows_without_grouping_id():
 ISC_DSQL_TOKEN_UNK_ERR = 335544634
 ISC_DSQL_COMMAND_ERR = 335544570
 ISC_DSQL_AGG_COLUMN_ERR = 335544824
+ISC_DSQL_CTE_WRONG_CLAUSE = 336397231
 
 
 INVALID_EXTENSION_PLACEMENT = [
@@ -2916,4 +2917,143 @@ def test_73_grouping_sets_contexts_with_scalar_subquery(act: Action, key_count: 
         order by 1 nulls last
         """,
         [(20,)] * with_amount + [(None,)] * (set_count - with_amount),
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', [
+    pytest.param('x.n', id='ordinary'),
+    pytest.param('()', id='empty'),
+    pytest.param('(x.n, x.n + 1)', id='composite'),
+    pytest.param('rollup(x.n)', id='rollup'),
+    pytest.param('cube(x.n)', id='cube'),
+    pytest.param('grouping sets ((x.n), ())', id='grouping-sets'),
+    pytest.param('x.n, rollup(x.n)', id='mixed-rollup'),
+    pytest.param('(), x.n', id='mixed-empty'),
+    pytest.param('distinct grouping sets ((x.n), (x.n))', id='distinct'),
+    pytest.param('grouping sets (grouping sets ((x.n), ()))', id='nested'),
+])
+def test_74_recursive_cte_rejects_group_by_in_recursive_member(act: Action, group_by: str):
+    # Extended grouping used to disappear when the recursive member was copied.
+    _assert_sql_fails(
+        act,
+        f"""
+        with recursive seq(n) as (
+            select 1 from rdb$database
+            union all
+            select x.n + 1 from seq x where x.n < 3 group by {group_by}
+        )
+        select n from seq
+        """,
+        ISC_DSQL_CTE_WRONG_CLAUSE,
+        expected_detail='GROUP BY',
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, counts', [
+    pytest.param('s.region', [1, 2, 3], id='ordinary'),
+    pytest.param('()', [6], id='empty'),
+    pytest.param('rollup(s.region)', [1, 2, 3, 6], id='rollup'),
+    pytest.param('cube(s.region)', [1, 2, 3, 6], id='cube'),
+    pytest.param('grouping sets ((s.region), ())', [1, 2, 3, 6], id='grouping-sets'),
+])
+def test_75_recursive_cte_allows_group_by_in_anchor(act: Action, group_by: str, counts: list):
+    _assert_rows(
+        act,
+        'Each group in the anchor seeds one recursive row',
+        f"""
+        with recursive seq(n, lvl) as (
+            select count(*), 0 from gs_regression_sales s group by {group_by}
+            union all
+            select x.n + 1, x.lvl + 1 from seq x where x.lvl = 0
+        )
+        select lvl, n from seq order by lvl, n
+        """,
+        [(0, n) for n in counts] + [(1, n + 1) for n in counts],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, expected', [
+    pytest.param('mod(n, 2)', [(0, 1), (1, 2)], id='ordinary'),
+    pytest.param('rollup(mod(n, 2))', [(0, 1), (1, 2), (None, 3)], id='rollup'),
+])
+def test_76_group_by_over_recursive_cte(act: Action, group_by: str, expected: list):
+    _assert_rows(
+        act,
+        'The outer query groups the completed recursive result',
+        f"""
+        with recursive seq(n) as (
+            select 1 from rdb$database
+            union all
+            select x.n + 1 from seq x where x.n < 3
+        )
+        select mod(n, 2), count(*) from seq
+        group by {group_by}
+        order by 1 nulls last
+        """,
+        expected,
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', [
+    pytest.param('s.region, s.dept, s.fiscal_year', id='flat'),
+    pytest.param('(s.region, s.dept, s.fiscal_year)', id='one-list'),
+    pytest.param('(s.region, s.dept), s.fiscal_year', id='leading-list'),
+    pytest.param('s.region, (s.dept, s.fiscal_year)', id='trailing-list'),
+    pytest.param('area, s.dept, s.fiscal_year', id='alias'),
+    pytest.param('(1, 2), 3', id='positions'),
+])
+def test_77_ordinary_group_by_preserves_all_keys(act: Action, group_by: str):
+    _assert_rows(
+        act,
+        'Parenthesized lists, aliases and positions preserve all three grouping keys',
+        f"""
+        select s.region as area, s.dept, s.fiscal_year, count(*), sum(s.amount)
+        from gs_sales s
+        where s.region in ('NORTH', 'SOUTH')
+        group by {group_by}
+        order by 1, 2, 3
+        """,
+        [
+            ('NORTH', 'HARDWARE', 2024, 2, 35),
+            ('NORTH', 'HARDWARE', 2025, 1, 22),
+            ('NORTH', 'SOFTWARE', 2024, 1, 60),
+            ('SOUTH', 'HARDWARE', 2024, 1, 40),
+            ('SOUTH', 'SOFTWARE', 2024, 1, 50),
+            ('SOUTH', 'SOFTWARE', 2025, 1, 30),
+        ],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', ['region', '(region)', 'all region', 'distinct region'])
+def test_78_ordinary_group_by_with_having(act: Action, group_by: str):
+    _assert_rows(
+        act,
+        'ALL and DISTINCT preserve the input rows of each ordinary group',
+        f"""
+        select region, count(*), sum(amount) from gs_regression_sales
+        group by {group_by}
+        having count(*) > 1
+        order by region
+        """,
+        [('NORTH', 3, 95), ('SOUTH', 2, 70)],
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', ['(), region', 'region, ()'])
+def test_79_empty_grouping_set_combined_with_ordinary_key(act: Action, group_by: str):
+    _assert_rows(
+        act,
+        'An empty set combined with a regular key produces no extra grand total',
+        f"""
+        select region, grouping(region), sum(amount) from gs_regression_sales
+        group by {group_by}
+        order by region
+        """,
+        [('EAST', 0, 25), ('NORTH', 0, 95), ('SOUTH', 0, 70)],
     )
