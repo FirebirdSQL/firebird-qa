@@ -126,10 +126,10 @@ test_script = """
     alter domain dom06_10 set default '¢' drop default;
     alter domain dom06_10 drop default set default '¥';
 	------------------------------------------------------------------------------------------------
-    create domain dom06_11 as nchar(1) default 'Ž'; --  ISO8859_1
+    create domain dom06_11 as nchar(1) default 'Æ'; --  ISO8859_1 (Ž, š and Ÿ aren't in it, and 6.0 refuses a default its type can't hold)
     alter domain dom06_11 drop default;
-    alter domain dom06_11 set default 'š';
-    alter domain dom06_11 set default 'Ÿ' drop default;
+    alter domain dom06_11 set default 'ß';
+    alter domain dom06_11 set default 'ÿ' drop default;
     alter domain dom06_11 drop default set default '¡';
 	------------------------------------------------------------------------------------------------
     create domain dom06_12 as numeric(2,2) default -327.68;
