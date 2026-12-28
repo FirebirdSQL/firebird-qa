@@ -3,23 +3,25 @@
 """
 ID:          issue-2288
 ISSUE:       https://github.com/FirebirdSQL/firebird/issues/2288
-JIRA:        CORE-1858
-TITLE:       Trivial error message issue when dropping table (more?) with quotes or zero-length identifiers
+TITLE:       Trivial error message issue when dropping table (more?) with quotes or zero-length identifiers (CORE-1858)
 DESCRIPTION:
-    Two complaints in one report. DROP TABLE "" said "Table  does not exist" while CREATE TABLE "" refused the
-    empty name; and the "does not exist" messages printed names unquoted and unescaped, so "oli vier" and
-    "o""malley" came back as oli vier and o"malley.
+    Two complaints in one report.
+    `DROP TABLE ""` said "Table  does not exist" while `CREATE TABLE ""` refused the empty name.
+    The "does not exist" messages printed names unquoted and unescaped, so "oli vier" and "o""malley"
+    came back as oli vier and o"malley.
     Test drops a table, a view and a procedure named "" - each must stop in the parser with
     "Zero length identifiers are not allowed" - then drops "oli vier" (table, view, procedure) and "o""malley",
     which don't exist, and checks how the names are printed. A last select checks the connection is still usable.
 NOTES:
-    The empty name is refused since 3.0.0 (3b8491a0bf, "Reject zero length identifiers in the scanner").
-    The quoting is fixed in 6.0 only (cea9f33e96, "Feature #1113 - Add support for SQL Schemas": the names
-    go through toQuotedString), so 3.x-5.x still print them unquoted - expected_stdout_5x pins that, and
-    expected_stdout_6x pins the quoted, schema-qualified names.
-    Confirmed bug on 2.5.9.27139: "Table  does not exist", "View  does not exist", "Procedure  not found",
-    and "Table o"malley does not exist". Unquoted names also on 3.0.14.33856 and 5.0.4.1812.
-    Checked on 6.0.0.2550-427c899 (master), 5.0.4.1812, 3.0.14.33856.
+    [07.12.2026] andrevanzuydam
+        The empty name is refused since 3.0.0 (3b8491a0bf, "Reject zero length identifiers in the scanner").
+        The quoting is fixed in 6.0 only (cea9f33e96, "Feature #1113 - Add support for SQL Schemas": the names
+        go through toQuotedString), so 3.x-5.x still print them unquoted - expected_stdout_5x pins that, and
+        expected_stdout_6x pins the quoted, schema-qualified names.
+        Confirmed bug on 2.5.9.27139: "Table  does not exist", "View  does not exist", "Procedure  not found",
+        and "Table o"malley does not exist". Unquoted names also on 3.0.14.33856 and 5.0.4.1812.
+    [28.12.2026] pzotov
+        Checked on 6.0.0.2626-1e3faa8; 5.0.5.2084-e26b265; 4.0.8.3400-572294c; 3.0.15.33940-33ddb0c
 """
 
 import pytest
