@@ -16,6 +16,7 @@ NOTES:
     Changed for #9420: CREATE INDEX refuses an expression that depends on the session, and RDB$GET_CONTEXT
     is one (https://github.com/FirebirdSQL/firebird/issues/9420). Index TEST_EVAL3 now uses CHAR_TO_UUID(s),
     which also fails on the inserted string, so the same create / failed insert / rollback / drop sequence runs.
+    Checked on 6.0.0.2626-1e3faa8.
 """
 
 import pytest
