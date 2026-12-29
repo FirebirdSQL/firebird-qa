@@ -3,7 +3,7 @@
 """
 ID:          functional.dsql.grouping_sets
 ISSUE:       5283
-TITLE:       GROUPING SETS, ROLLUP, CUBE, GROUPING_ID, window functions and positional ORDER BY regressions
+TITLE:       GROUPING SETS, ROLLUP, CUBE, GROUPING_ID, window functions and ORDER BY regressions
 DESCRIPTION:
   Covers GROUPING SETS, ROLLUP and CUBE as implemented in FirebirdSQL/firebird#9029.
   See also https://github.com/FirebirdSQL/firebird/issues/1016.
@@ -25,12 +25,15 @@ DESCRIPTION:
   grouping items and the bit order of GROUPING_ID(). The window-function assertion
   verifies that grouped rows can be consumed by analytic/window functions without
   hidden grouping columns leaking into the visible result shape or sort positions.
-  PSQL assertions verify that lowered GROUP BY extensions compile into ordinary
-  BLR for stored procedures, triggers and EXECUTE BLOCK.
+  PSQL assertions cover stored procedures, triggers and EXECUTE BLOCK.
+  Native aggregation tests compare results and metadata with ordinary GROUP BY
+  queries. They cover repeated sets, filtered DISTINCT aggregates, cursor reuse,
+  index order, large groups and correlated subqueries in nested sort expressions.
 NOTES:
-  Checked on Firebird 6.0.0.2627 (40e9f7488e), Windows x64 Debug, SuperServer.
+  Checked on Firebird 6.0.0.2627 (7694681a17), Windows x64 Release, SuperServer.
 """
 
+from collections import Counter
 from decimal import Decimal
 from itertools import combinations, cycle, islice
 
@@ -3056,4 +3059,395 @@ def test_79_empty_grouping_set_combined_with_ordinary_key(act: Action, group_by:
         order by region
         """,
         [('EAST', 0, 25), ('NORTH', 0, 95), ('SOUTH', 0, 70)],
+    )
+
+
+_SALES_GROUPS = [
+    pytest.param('rollup(s.region, s.dept)', (0, 1, 3), id='rollup'),
+    pytest.param('cube(s.region, s.dept)', (0, 1, 2, 3), id='cube'),
+    pytest.param(
+        'all grouping sets ((s.dept), (s.region), (s.region), (), ())',
+        (2, 1, 1, 3, 3), id='repeated-subtotals',
+    ),
+    pytest.param(
+        'distinct grouping sets (cube(s.region, s.dept), (s.region), ())',
+        (0, 1, 2, 3), id='distinct-sets',
+    ),
+]
+
+
+def _ordinary_groups(masks, aggregates, table='gs_sales', names=('region', 'dept')):
+    """Build the reference query from ordinary groups, preserving duplicate sets."""
+    branches = []
+    for mask in masks:
+        keys = []
+        columns = []
+        for name, bit in zip(names, (2, 1)):
+            if mask & bit:
+                columns.append(f'cast(null as type of column {table}.{name}) as {name}')
+            else:
+                keys.append(f's.{name}')
+                columns.append(f's.{name}')
+        group_by = ' group by ' + ', '.join(keys) if keys else ''
+        branches.append(
+            f"select {', '.join(columns)}, {mask} as gid, {aggregates} from {table} s{group_by}"
+        )
+    return ' union all '.join(branches)
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, masks', _SALES_GROUPS)
+def test_80_mixed_aggregates_and_correlated_arguments(act: Action, group_by: str, masks: tuple):
+    # The subqueries see detail rows. The same QTY and PRODUCT occur in several groups.
+    aggregates = """
+        count(*) as n,
+        count(distinct cast(iif(mod(s.id, 2) = 0, lower(s.product) || ' ', s.product)
+                            as varchar(12) character set utf8) collate unicode_ci_ai) as products,
+        sum(distinct s.qty) filter (where s.fiscal_year = 2024) as units,
+        avg(distinct cast(s.qty as numeric(12,2))) as avg_qty,
+        sum(cast(s.amount as double precision) / 4) as quarter_amount,
+        avg(cast(s.qty as double precision)) as mean_qty,
+        sum(distinct case
+            when s.qty > 1 then s.amount - coalesce(
+                (select min(i.amount) from gs_sales i
+                 where i.product = s.product and i.fiscal_year < s.fiscal_year), 0)
+            else (select max(i.qty) from gs_sales i where i.region is not distinct from s.region)
+        end) filter (where s.dept is not null) as score,
+        sum(cast(100 / (s.qty - 1) as integer)) filter (where s.qty <> 1) as guarded
+    """
+    sql = f"""
+        select s.region, s.dept, grouping_id(s.region, s.dept) as gid, {aggregates}
+        from gs_sales s group by {group_by}
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        cur.execute(_ordinary_groups(masks, aggregates))
+        expected = Counter(cur.fetchall())
+        metadata = cur.description[3:]
+        cur.execute(sql)
+        assert cur.description[3:] == metadata
+        assert Counter(cur.fetchall()) == expected
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, masks', _SALES_GROUPS)
+def test_81_grouped_subquery_only_in_order_by(act: Action, group_by: str, masks: tuple):
+    # Correlation crosses two query levels. Both outer keys can be real or generated NULLs.
+    sort_key = """
+        (select first 1 sum(i.amount * i.qty)
+         from gs_sales i
+         where i.region is not distinct from s.region
+           and exists (select 1 from gs_sales x
+                       where x.product = i.product and x.dept is not distinct from s.dept)
+         group by i.product
+         order by count(*) desc, i.product)
+    """
+    expected = _ordinary_groups(masks, 'sum(s.amount) as total, count(distinct s.qty) as kinds')
+    reference = f"""
+        select s.region, s.dept, s.gid, s.total
+        from ({expected}) s
+        order by {sort_key} desc nulls last,
+                 case when s.gid = 0 then s.kinds else -s.kinds end desc,
+                 s.gid, s.region nulls first, s.dept nulls first
+    """
+    _assert_rows(
+        act, 'ORDER BY uses the current subtotal and its hidden aggregate',
+        f"""
+        select s.region, s.dept, grouping_id(s.region, s.dept), sum(s.amount)
+        from gs_sales s group by {group_by}
+        order by {sort_key} desc nulls last,
+                 case when grouping_id(s.region, s.dept) = 0
+                      then count(distinct s.qty) else -count(distinct s.qty) end desc,
+                 3, 1 nulls first, 2 nulls first
+        """,
+        _fetch_rows(act, reference),
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_82_window_and_subquery_only_in_order_by(act: Action):
+    # The window ranks the surviving groups, not the underlying sales.
+    score = """
+        (select max(i.amount) from gs_sales i
+         where i.region is not distinct from s.region and i.dept is not distinct from s.dept)
+    """
+    totals = _ordinary_groups(
+        (0, 1, 2, 3), 'count(*) as n, sum(s.qty) filter (where s.fiscal_year = 2024) as units',
+    )
+    reference = f"""
+        select s.region, s.dept, s.gid, s.n
+        from ({totals}) s
+        where s.n > 1 or s.gid <> 0
+        order by dense_rank() over (
+                     partition by s.gid order by {score} desc nulls last, s.units desc nulls last
+                 ), s.gid, s.region, s.dept
+        rows 2 to 9
+    """
+    _assert_rows(
+        act, 'The hidden ranking expression must see both grouped keys and the filtered sum',
+        f"""
+        select s.region, s.dept, grouping_id(s.region, s.dept), count(*)
+        from gs_sales s
+        group by cube(s.region, s.dept)
+        having count(*) > 1 or grouping_id(s.region, s.dept) <> 0
+        order by dense_rank() over (
+                     partition by grouping_id(s.region, s.dept)
+                     order by {score} desc nulls last,
+                              sum(s.qty) filter (where s.fiscal_year = 2024) desc nulls last
+                 ), 3, 1, 2
+        rows 2 to 9
+        """,
+        _fetch_rows(act, reference),
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_83_correlated_rollup_as_sort_key(act: Action):
+    # The inner GROUPING belongs to the subquery. Only the outer key is correlated.
+    sql = """
+        select upper(coalesce(s.region, 'OTHER')), count(*)
+        from gs_sales s
+        group by rollup(upper(coalesce(s.region, 'OTHER')))
+        order by (select first 1 count(*)
+                  from gs_sales i
+                  where upper(coalesce(i.region, 'OTHER')) = upper(coalesce(s.region, 'OTHER'))
+                    and i.fiscal_year = ?
+                  group by rollup(i.dept)
+                  having grouping(i.dept) = 0
+                  order by count(*) desc, i.dept) desc nulls last,
+                 sum(s.amount) filter (where s.fiscal_year = 2024) desc, 1
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        with cur.prepare(sql) as stmt:
+            cur.execute(stmt, (2024,))
+            assert cur.fetchall() == [('NORTH', 4), ('SOUTH', 3), ('EAST', 2), ('OTHER', 1), (None, 10)]
+            cur.execute(stmt, (2025,))
+            assert cur.fetchall() == [('NORTH', 4), ('SOUTH', 3), (None, 10), ('EAST', 2), ('OTHER', 1)]
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, masks', _SALES_GROUPS)
+def test_84_outer_aggregates_in_nested_sort_keys(act: Action, group_by: str, masks: tuple):
+    # SUM and AVG inside the subqueries belong to the outer group. Only the keys
+    # and row count are projected, so neither aggregate can rely on a SELECT slot.
+    totals = _ordinary_groups(
+        masks, 'count(*) as n, sum(s.amount) as total, avg(s.qty) as mean_qty, max(s.amount) as largest',
+    )
+    sort_key = """
+        (select first 1 i.product from gs_sales i
+         where i.region is not distinct from s.region
+         order by abs(i.amount - {total}), i.id) desc nulls last,
+        case when exists (select 1 from gs_sales x
+                          where x.dept is not distinct from s.dept and x.qty > {mean})
+             then {largest} else -{total} end,
+        3, 1 nulls first, 2 nulls first
+    """
+    reference = sort_key.format(total='s.total', mean='s.mean_qty', largest='s.largest')
+    grouped = sort_key.format(total='sum(s.amount)', mean='avg(s.qty)', largest='max(s.amount)')
+    _assert_rows(
+        act, 'Inner ORDER BY and EXISTS use the aggregates of the current grouping set',
+        f"""
+        select s.region, s.dept, grouping_id(s.region, s.dept), count(*)
+        from gs_sales s group by {group_by} order by {grouped}
+        """,
+        _fetch_rows(act, f'select s.region, s.dept, s.gid, s.n from ({totals}) s order by {reference}'),
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_85_filtered_case_with_subqueries_only_in_order_by(act: Action):
+    # Both correlations use the original sale, including at the grand total.
+    score = """
+        sum(distinct case
+            when s.qty > 1 then
+                (select first 1 i.amount from gs_sales i
+                 where i.product = s.product and i.id <> s.id
+                 order by abs(i.qty - s.qty), i.amount desc, i.id)
+            else s.amount * s.qty
+        end) filter (where exists (
+            select 1 from gs_sales x where x.fiscal_year = s.fiscal_year and x.qty > s.qty
+        ))
+    """
+    totals = _ordinary_groups((0, 1, 2, 3), f'count(*) as n, {score} as points')
+    _assert_rows(
+        act, 'The hidden DISTINCT sort expression is evaluated on filtered detail rows',
+        f"""
+        select s.region, s.dept, grouping_id(s.region, s.dept), count(*)
+        from gs_sales s group by cube(s.region, s.dept)
+        order by {score} desc nulls last, 3, 1, 2
+        """,
+        _fetch_rows(
+            act, f'select region, dept, gid, n from ({totals}) t order by points desc nulls last, 3, 1, 2',
+        ),
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('sort_key', [
+    pytest.param('{subquery}', id='scalar'),
+    pytest.param('dense_rank() over (partition by grouping(s.region) order by {subquery})', id='window'),
+])
+def test_86_ungrouped_correlation_in_order_by(act: Action, sort_key: str):
+    subquery = '(select max(i.qty) from gs_sales i where i.product = s.product)'
+    _assert_sql_fails(
+        act,
+        f"""
+        select s.region, s.dept, sum(s.amount) from gs_sales s
+        group by cube(s.region, s.dept)
+        order by {sort_key.format(subquery=subquery)}
+        """,
+        ISC_DSQL_AGG_COLUMN_ERR,
+        expected_detail='ORDER BY',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_87_non_singleton_order_by_subquery_and_reexecution(act: Action):
+    sql = """
+        select s.region, grouping(s.region) from gs_sales s
+        group by rollup(s.region)
+        order by (select i.amount from gs_sales i
+                  where i.region = s.region and (i.id <= ? or i.id in (4, 7))) nulls last,
+                 2, 1 nulls first
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        with cur.prepare(sql) as stmt:
+            # NORTH has two matches, then one, then none.
+            with pytest.raises(DatabaseError) as exc_info:
+                cur.execute(stmt, (2,))
+                cur.fetchall()
+            assert 335544652 in exc_info.value.gds_codes  # isc_sing_select_err
+            cur.close()
+            cur.execute(stmt, (1,))
+            assert cur.fetchall() == [('NORTH', 0), ('EAST', 0), ('SOUTH', 0), (None, 0), (None, 1)]
+            cur.execute(stmt, (0,))
+            assert cur.fetchall() == [('EAST', 0), ('SOUTH', 0), (None, 0), ('NORTH', 0), (None, 1)]
+
+
+@pytest.mark.version('>=6.0')
+def test_88_distinct_overflow_and_empty_input(act: Action):
+    sql = """
+        select grouping_id(region, dept), count(distinct product),
+               sum(distinct case when id = 1 then cast('170141183460469231731687303715884105727' as int128)
+                                 else cast(id as int128) end)
+        from gs_sales where id >= ?
+        group by all grouping sets ((region, dept), (dept), (), ())
+        order by 1
+    """
+    with act.db.connect() as con:
+        cur = con.cursor()
+        with cur.prepare(sql) as stmt:
+            with pytest.raises(DatabaseError) as exc_info:
+                cur.execute(stmt, (1,))
+                cur.fetchall()
+            assert 335544779 in exc_info.value.gds_codes  # isc_exception_integer_overflow
+            cur.close()
+            cur.execute(stmt, (10,))
+            assert cur.fetchall() == [(0, 1, 10), (2, 1, 10), (3, 1, 10), (3, 1, 10)]
+            cur.execute(stmt, (11,))
+            assert cur.fetchall() == [(3, 0, None), (3, 0, None)]
+
+
+@pytest.mark.version('>=6.0')
+def test_89_volatile_distinct_argument(act: Action):
+    with act.db.connect() as con:
+        con.execute_immediate('create sequence gs_visits')
+        con.commit()
+        cur = con.cursor()
+        cur.execute("""
+            select count(distinct next value for gs_visits) filter (where fiscal_year = 2025)
+            from gs_sales group by cube(region, dept)
+        """)
+        # Each of the two matching sales must advance the sequence in each of the four sets.
+        assert sum(row[0] for row in cur) == 8
+        cur.execute('select gen_id(gs_visits, 0) from rdb$database')
+        assert cur.fetchone() == (8,)
+
+
+@pytest.mark.version('>=6.0')
+def test_90_large_groups_with_and_without_index_order(act: Action):
+    # Revisit the same key pairs with different values and unequal group sizes.
+    # Wide DISTINCT arguments also exercise external storage with a small TempCacheLimit.
+    with act.db.connect() as con:
+        con.execute_immediate('create table gs_bins (k integer, d integer, v integer)')
+        con.commit()
+        con.execute_immediate("""
+            execute block as
+                declare i integer = 0;
+            begin
+                while (i < 22000) do
+                begin
+                    insert into gs_bins values (nullif(mod(:i, 1009), 0), mod(:i, 7), mod(:i, 521));
+                    i = i + 1;
+                end
+            end
+        """)
+        con.commit()
+        cur = con.cursor()
+
+        def verify(aggregates, grouping, masks, access):
+            cur.execute(_ordinary_groups(masks, aggregates, 'gs_bins', ('k', 'd')))
+            expected = Counter(cur.fetchall())
+            metadata = cur.description[3:]
+            sql = f"""
+                select s.k, s.d, grouping_id(s.k, s.d), {aggregates}
+                from gs_bins s group by {grouping} {access}
+            """
+            with cur.prepare(sql) as stmt:
+                cur.execute(stmt)
+                assert cur.fetchone() is not None
+                cur.close()
+                cur.execute(stmt)
+                assert cur.description[3:] == metadata
+                assert Counter(cur.fetchall()) == expected, (grouping, access)
+
+        ordinary = 'count(*), sum(v), avg(v), min(v), max(v), avg(v) filter (where v < 50)'
+        distinct = """
+            count(distinct cast(v as varchar(120))), sum(distinct cast(v as bigint) * 4294967296),
+            avg(distinct v) filter (where v < 50), sum(v)
+        """
+        sets = 'all grouping sets ((s.k, s.d), (s.k), (s.d), (), (s.d), ())'
+        masks = (0, 1, 2, 3, 2, 3)
+        verify(ordinary, sets, masks, '')
+        verify(distinct, sets, masks, '')
+        con.execute_immediate('create index gs_bins_kd on gs_bins(k, d)')
+        con.commit()
+        for access in ('plan (s natural)', 'plan (s order gs_bins_kd)'):
+            verify(ordinary, sets, masks, access)
+            verify(distinct, 'rollup(s.k, s.d)', (0, 1, 3), access)
+
+
+@pytest.mark.version('>=6.0')
+def test_91_cube_with_4096_sets(act: Action):
+    # One row in every set, with a different bit pattern for each combination of keys.
+    keys = ', '.join(f'mod(id, {n})' for n in range(2, 14))
+    _assert_rows(
+        act, 'The full cube must not allocate a BLR context per set',
+        f"""
+        select grouping_id({keys}), count(distinct product), sum(amount) from gs_sales
+        where id = 1 group by cube({keys}) order by 1
+        """,
+        [(mask, 1, 20) for mask in range(4096)],
+    )
+    _assert_sql_fails(
+        act, f'select count(*) from gs_sales group by cube({keys}, mod(id, 14))',
+        ISC_DSQL_COMMAND_ERR, expected_detail='Too many grouping sets',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_92_sparse_sets_with_255_keys(act: Action):
+    keys = [f'(id + {n})' for n in range(255)]
+    sets = ', '.join(f"({', '.join(group)})" for group in (keys, keys[1:], keys[:-1], keys[:1], keys[-1:]))
+    _assert_rows(
+        act, 'The first and last bits of the key mask are independent',
+        f"""
+        select grouping({keys[0]}), grouping({keys[-1]}), count(*)
+        from gs_sales where id = 1
+        group by all grouping sets ({sets}, (), ())
+        order by 1, 2
+        """,
+        [(0, 0, 1), (0, 1, 1), (0, 1, 1), (1, 0, 1), (1, 0, 1), (1, 1, 1), (1, 1, 1)],
     )
