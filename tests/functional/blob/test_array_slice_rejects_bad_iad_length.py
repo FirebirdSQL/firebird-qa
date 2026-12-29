@@ -28,8 +28,7 @@ NOTES:
     Confirmed problem on 6.0.0.2611-1bd6689: the call succeeds instead of raising the error.
     Checked on 6.0.0.2625; 5.0.5.2084; 4.0.8.3400; 3.0.15.33940.
 """
-
-
+import os
 import ctypes
 import struct
 
@@ -93,6 +92,9 @@ class ISC_ARRAY_DESC(ctypes.Structure):
 @pytest.mark.ai
 @pytest.mark.version('>=3.0.15')
 def test_1(act: Action, capsys):
+
+    if os.name != 'nt':
+        pytest.skip('Windows only.')
 
     dll_path = str(get_api().client_library_name)
     dll = ctypes.WinDLL(dll_path)
