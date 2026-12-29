@@ -101,8 +101,11 @@ def get_wire_version_strings(con) -> list:
 @pytest.mark.version('>=3.0.15')
 def test_1(act: Action, capsys):
 
+    if os.name != 'nt':
+        pytest.skip('Windows only.')
+
     host = act.vars['host'] if act.vars['host'] else 'localhost'
-    port = str(act.vars['port'])
+    port = str(act.vars['port'] or 3050)
 
     srv_cfg = driver_config.register_server(name='tmp_srv_wirecrypt_dual_keys', config='')
     srv_cfg.host.value = host
