@@ -42,7 +42,7 @@ NOTES:
     The fix was backported to v4.0-release (b3430872b0) and v5.0-release (3109d0e5ce).
     Checked on 6.0.0.2619-4d1a8c6; 5.0.5.2084-e26b265; 4.0.8.3400-572294c: the test passes.
 """
-
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -237,6 +237,9 @@ main()
 @pytest.mark.ai
 @pytest.mark.version('>=4.0.8')
 def test_1(act: Action, capsys, tmp_path: Path):
+
+    if os.name != 'nt':
+        pytest.skip('Windows only.')
 
     with act.db.connect() as con:
         cur = con.cursor()
