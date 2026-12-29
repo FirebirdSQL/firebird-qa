@@ -13,6 +13,9 @@ DESCRIPTION:
     6.0 makes the new format when a statement first loads the table. When that statement is the DDL
     that fails, its savepoint undoes the new format, and the COMMIT then keeps the new column type
     in RDB$FIELDS with the old record format: RDB$FORMAT stays 1 and the wider value is refused.
+    The failed DDL only matters because its savepoint is undone: a plain SELECT that first loads the
+    table under a savepoint which is then rolled back loses the new format the same way (second table,
+    the case from the review of the fix).
     The test runs in two steps and reads the rows only once RDB$FORMAT is right: without the fix,
     reading them fails with "Format 3 missing", and after that the database shutdown at the last
     detach hangs, which would stop the whole run.
@@ -36,6 +39,10 @@ expected_format = """
     -ALTER TABLE "PUBLIC"."TEST" failed
     -violation of PRIMARY or UNIQUE KEY constraint "TEST_S" on table "PUBLIC"."TEST"
     -Problematic key value is ("S" = 'a')
+    S a
+    REL TEST
+    RDB$FORMAT 2
+    REL TEST2
     RDB$FORMAT 2
 """
 
@@ -48,6 +55,12 @@ expected_rows = """
     S 123456789012345
     ID 4
     S 123456789012345
+    ID 1
+    S a
+    ID 2
+    S 123456789012345
+    ID 3
+    S 123456789012345
 """
 
 @pytest.mark.version('>=6.0')
@@ -55,18 +68,27 @@ def test_1(act: Action):
     # Step 1: the failed DDL, the COMMIT, and the record format seen from a new attachment.
     test_sql = f"""
         set autoddl off;
+        set list on;
         create table test (id int, s varchar(10));
+        create table test2 (id int, s varchar(10));
         commit;
         insert into test values (1, 'a');
         insert into test values (2, 'a');
+        insert into test2 values (1, 'a');
         commit;
         alter table test alter s type varchar(20);
         alter table test add c int, add constraint test_c check (c > 0), add constraint test_s unique (s);
         insert into test (id, s) values (3, '123456789012345');
+        alter table test2 alter s type varchar(20);
+        savepoint spoint;
+        select s from test2;
+        rollback to spoint;
+        release savepoint spoint;
+        insert into test2 (id, s) values (2, '123456789012345');
         commit;
         connect '{act.db.dsn}' user '{act.db.user}' password '{act.db.password}';
-        set list on;
-        select rdb$format from rdb$relations where rdb$relation_name = upper('test');
+        select trim(rdb$relation_name) as rel, rdb$format from rdb$relations
+         where rdb$relation_name in (upper('test'), upper('test2')) order by 1;
     """
     act.expected_stdout = expected_format
     act.isql(switches = ['-q'], input = test_sql, combine_output = True)
@@ -78,6 +100,8 @@ def test_1(act: Action):
         set list on;
         insert into test (id, s) values (4, '123456789012345');
         select id, s from test order by id;
+        insert into test2 (id, s) values (3, '123456789012345');
+        select id, s from test2 order by id;
     """
     act.expected_stdout = expected_rows
     act.isql(switches = ['-q'], input = test_sql, combine_output = True)
