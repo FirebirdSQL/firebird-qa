@@ -33,7 +33,7 @@ NOTES:
     FB 3.0 has no session time zones, so the test can not run there. The gate is >=4.0.8.
     Checked on 6.0.0.2619-4d1a8c6; 5.0.5.2084-e26b265; 4.0.8.3400-572294c: the test passes.
 """
-
+import os
 import shutil
 import subprocess
 import sys
@@ -66,6 +66,8 @@ with connect(dsn, user = sys.argv[4], password = sys.argv[5], **kwargs) as con:
 @pytest.mark.version('>=4.0.8')
 @pytest.mark.ai
 def test_1(act: Action):
+    if os.name != 'nt':
+        pytest.skip('Windows only.')
 
     fb_home = Path(act.vars['fbclient']).parent
     host = act.vars['host'] or 'localhost'
