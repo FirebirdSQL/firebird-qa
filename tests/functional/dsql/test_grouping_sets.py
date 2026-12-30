@@ -29,8 +29,10 @@ DESCRIPTION:
   Native aggregation tests compare results and metadata with ordinary GROUP BY
   queries. They cover repeated sets, filtered DISTINCT aggregates, cursor reuse,
   index order, large groups and correlated subqueries in nested sort expressions.
+  Additional checks cover nested grouping scopes, forced plans, duplicate masks,
+  floating-point subtotals and custom aggregate cleanup after errors.
 NOTES:
-  Checked on Firebird 6.0.0.2627 (7694681a17), Windows x64 Release, SuperServer.
+  Checked on Firebird 6.0.0.2627 (d9bac32466), Windows x64 Release, SuperServer.
 """
 
 from collections import Counter
@@ -3417,6 +3419,7 @@ def test_90_large_groups_with_and_without_index_order(act: Action):
         for access in ('plan (s natural)', 'plan (s order gs_bins_kd)'):
             verify(ordinary, sets, masks, access)
             verify(distinct, 'rollup(s.k, s.d)', (0, 1, 3), access)
+            verify(distinct, 'cube(s.k, s.d)', (0, 1, 2, 3), access)
 
 
 @pytest.mark.version('>=6.0')
@@ -3450,4 +3453,283 @@ def test_92_sparse_sets_with_255_keys(act: Action):
         order by 1, 2
         """,
         [(0, 0, 1), (0, 1, 1), (0, 1, 1), (1, 0, 1), (1, 0, 1), (1, 1, 1), (1, 1, 1)],
+    )
+
+
+# The scalar subquery returns 1 for odd sale IDs and 0 for even ones.
+# Its GROUPING calls are local to the inner SELECT, HAVING and ORDER BY.
+_INNER_GROUPING = """
+    (select first 1 grouping_id(i.region, i.dept)
+     from gs_sales i where i.id = s.id
+     group by cube(i.region, i.dept)
+     having grouping(i.dept) = mod(s.id, 2)
+     order by grouping(i.region))
+"""
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('query, expected', [
+    pytest.param('select sum(s.amount) from gs_sales s where {sub} = 1', [(167,)], id='where'),
+    pytest.param(
+        'select sum(s.amount) from gs_sales s group by {sub} order by 1',
+        [(117,), (167,)], id='group-by',
+    ),
+    pytest.param('select sum(s.amount) filter (where {sub} = 0) from gs_sales s', [(117,)], id='filter'),
+    pytest.param('select sum(s.amount * {sub}) from gs_sales s', [(167,)], id='argument'),
+])
+def test_93_grouping_scope_in_scalar_subquery(act: Action, query: str, expected: list):
+    _assert_rows(
+        act, 'Grouping restrictions belong to the current query block',
+        query.format(sub=_INNER_GROUPING), expected,
+    )
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('query, detail', [
+    pytest.param(
+        'select count(*) from gs_sales s where {sub} = grouping(s.region) group by rollup(s.region)',
+        'GROUPING is not allowed in the WHERE clause', id='where',
+    ),
+    pytest.param(
+        'select count(*) from gs_sales s group by {sub}, rollup(s.region, grouping_id(s.region))',
+        'GROUPING_ID is not allowed in the GROUP BY clause', id='group-by',
+    ),
+    pytest.param(
+        'select sum(s.qty) filter (where {sub} = grouping(s.region)) '
+        'from gs_sales s group by rollup(s.region)',
+        'GROUPING is not allowed in aggregate function arguments', id='filter',
+    ),
+    pytest.param(
+        'select sum({sub} + grouping_id(s.region)) from gs_sales s group by rollup(s.region)',
+        'GROUPING_ID is not allowed in aggregate function arguments', id='argument',
+    ),
+])
+def test_94_grouping_scope_restored_after_subquery(act: Action, query: str, detail: str):
+    _assert_sql_fails(act, query.format(sub=_INNER_GROUPING), ISC_DSQL_COMMAND_ERR, expected_detail=detail)
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, masks', [
+    pytest.param('cube(s.region, s.dept)', (0, 1, 2, 3), id='cube'),
+    pytest.param(
+        'all grouping sets ((s.region, s.dept), (s.dept), (s.region), (s.dept), (), ())',
+        (0, 2, 1, 2, 3, 3), id='repeated-sets',
+    ),
+])
+@pytest.mark.parametrize('aggregates, empty', [
+    pytest.param(
+        'count(distinct s.qty), sum(distinct s.qty) filter (where s.fiscal_year = 2024)',
+        (0, None), id='distinct-only',
+    ),
+    pytest.param('count(*), sum(cast(s.amount as double precision) / 4)', (0, None), id='double'),
+    pytest.param(
+        'sum(s.amount), count(distinct s.product), avg(distinct s.qty)', (None, 0, None), id='mixed',
+    ),
+])
+def test_95_forced_index_order_and_reopen(
+    act: Action, group_by: str, masks: tuple, aggregates: str, empty: tuple,
+):
+    with act.db.connect() as con:
+        con.execute_immediate('create index gs_region_dept on gs_sales(region, dept)')
+        con.commit()
+        cur = con.cursor()
+        cur.execute(_ordinary_groups(masks, aggregates))
+        expected = Counter(cur.fetchall())
+        metadata = cur.description[3:]
+        for access in ('natural', 'order gs_region_dept'):
+            sql = f"""
+                select s.region, s.dept, grouping_id(s.region, s.dept), {aggregates}
+                from gs_sales s where s.id >= ? group by {group_by} plan (s {access})
+            """
+            with cur.prepare(sql) as stmt:
+                cur.execute(stmt, (1,))
+                assert cur.fetchone() is not None
+                cur.close()
+                # Only the empty sets survive, each with a fresh aggregate state.
+                cur.execute(stmt, (11,))
+                assert cur.fetchall() == [(None, None, 3, *empty)] * masks.count(3)
+                cur.execute(stmt, (1,))
+                assert cur.description[3:] == metadata
+                assert Counter(cur.fetchall()) == expected, access
+
+
+@pytest.mark.version('>=6.0')
+def test_96_cube_distinct_incompatible_index(act: Action):
+    with act.db.connect() as con:
+        con.execute_immediate('create index gs_prod on gs_sales(product)')
+        con.commit()
+        with pytest.raises(DatabaseError) as exc_info:
+            con.cursor().prepare("""
+                select count(distinct qty) from gs_sales
+                group by cube(region, dept) plan (gs_sales order gs_prod)
+            """)
+        assert 335544642 in exc_info.value.gds_codes  # isc_index_unused
+
+
+@pytest.mark.version('>=6.0')
+def test_97_distinct_sets_limit_before_deduplication(act: Action):
+    # Every non-empty subset of the twelve positions has the same grouping key.
+    keys = ', '.join(['region'] * 12)
+    sql = """
+        select grouping(region), count(*), count(distinct qty)
+        from gs_sales where region = 'NORTH' group by {quantifier} cube({keys})
+    """
+    assert Counter(_fetch_rows(act, sql.format(quantifier='all', keys=keys))) == {
+        (0, 4, 3): 4095, (1, 4, 3): 1,
+    }
+    assert Counter(_fetch_rows(act, sql.format(quantifier='distinct', keys=keys))) == {
+        (0, 4, 3): 1, (1, 4, 3): 1,
+    }
+    _assert_sql_fails(
+        act, sql.format(quantifier='distinct', keys=keys + ', region'),
+        ISC_DSQL_COMMAND_ERR, expected_detail='Too many grouping sets',
+    )
+
+
+@pytest.mark.version('>=6.0')
+def test_98_nullable_unique_key_in_grouped_join(act: Action):
+    with act.db.connect() as con:
+        con.execute_immediate('create table gs_keys (u integer unique, d varchar(10), qty integer)')
+        con.commit()
+        con.execute_immediate("""
+            insert into gs_keys select iif(id <= 3, id, null), dept, qty from gs_sales
+        """)
+        con.commit()
+        cur = con.cursor()
+        # The UNIQUE index permits seven real NULLs. Join their detail groups
+        # and subtotals as well as the NULLs introduced by grouping.
+        query = """
+            select k.qty, g.u, g.d, g.gid, g.n, g.total
+            from gs_keys k join ({}) g on k.u is not distinct from g.u
+        """
+        aggregates = 'count(*) as n, sum(qty) as total'
+        cur.execute(query.format(_ordinary_groups((0, 1, 2, 3), aggregates, 'gs_keys', ('u', 'd'))))
+        expected = Counter(cur.fetchall())
+        cur.execute(query.format(f"""
+            select u, d, grouping_id(u, d) as gid, {aggregates} from gs_keys group by cube(u, d)
+        """))
+        assert Counter(cur.fetchall()) == expected
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', ['rollup(a, b)', 'cube(a, b)'])
+def test_99_floating_point_subtotals(act: Action, group_by: str):
+    # Adding 1 to 1e16 can lose the unit. SQL does not prescribe the order
+    # of accumulation, so check both valid sums and the corresponding mean.
+    rows = _fetch_rows(act, f"""
+        with t (a, b, v) as (
+            select 1, 1, 1e16 from rdb$database
+            union all select 1, 3, -1e16 from rdb$database
+            union all select 1, 2, 1e0 from rdb$database
+        )
+        select grouping_id(a, b), b, sum(v), avg(v), count(*) from t
+        group by {group_by} order by 1, 2
+    """)
+    assert len(rows) == (8 if group_by.startswith('cube') else 5)
+    detail = [(1, 1e16, 1e16, 1), (2, 1.0, 1.0, 1), (3, -1e16, -1e16, 1)]
+    assert [row[1:] for row in rows if row[0] == 0] == detail
+    if group_by.startswith('cube'):
+        assert [row[1:] for row in rows if row[0] == 2] == detail
+    totals = [row for row in rows if row[0] in (1, 3)]
+    assert [(gid, b, n) for gid, b, _, _, n in totals] == [(1, None, 3), (3, None, 3)]
+    for _, _, total, mean, n in totals:
+        assert total in (0.0, 1.0)
+        assert mean == pytest.approx(total / n)
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by, window', [
+    pytest.param('group by fiscal_year', '', id='ordinary'),
+    pytest.param('group by rollup(fiscal_year)', '', id='rollup'),
+    pytest.param('group by cube(fiscal_year, region)', '', id='cube'),
+    pytest.param('', 'over (partition by fiscal_year order by id rows unbounded preceding)', id='window'),
+])
+def test_100_custom_aggregate_finish_error_and_reuse(act: Action, group_by: str, window: str):
+    with act.db.connect() as con:
+        con.execute_immediate("create exception gs_bad_finish 'Aggregate cleanup failed'")
+        con.execute_immediate('create sequence gs_started')
+        con.execute_immediate('create sequence gs_finished')
+        con.commit()
+        con.execute_immediate("""
+            create aggregate function gs_total(v integer, fail_flag integer) returns bigint
+            as
+                declare total bigint = 0;
+                declare fail_group integer;
+                declare visits bigint;
+            begin
+                on start do visits = next value for gs_started;
+                on accumulate do
+                begin
+                    total = total + v;
+                    fail_group = fail_flag;
+                end
+                on group do return total;
+                on finish do
+                begin
+                    visits = next value for gs_finished;
+                    if (fail_group = 1) then exception gs_bad_finish;
+                end
+            end
+        """)
+        con.commit()
+        cur = con.cursor()
+
+        # Sequence changes survive a failed statement. The second aggregate
+        # must still be finalized when the first one raises an exception.
+        def check_cleanup():
+            cur.execute('select gen_id(gs_started, 0), gen_id(gs_finished, 0) from rdb$database')
+            started, finished = cur.fetchone()
+            assert started >= 2
+            assert started == finished
+
+        cur.execute(f'select sum(qty) {window}, sum(amount) {window} from gs_sales {group_by}')
+        expected = Counter(cur.fetchall())
+        sql = f"""
+            select gs_total(qty, ?) {window}, gs_total(amount, 0) {window}
+            from gs_sales {group_by}
+        """
+        with cur.prepare(sql) as stmt:
+            with pytest.raises(DatabaseError) as exc_info:
+                cur.execute(stmt, (1,))
+                cur.fetchall()
+            assert 335544517 in exc_info.value.gds_codes  # isc_except
+            assert 'GS_BAD_FINISH' in str(exc_info.value)
+            cur.close()
+            check_cleanup()
+            cur.execute(stmt, (0,))
+            assert Counter(cur.fetchall()) == expected
+            check_cleanup()
+
+
+@pytest.mark.version('>=6.0')
+def test_101_window_over_repeated_distinct_subtotals(act: Action):
+    # Repeated subtotals are peers in the RANGE frame and must both contribute.
+    masks = (0, 1, 1, 2, 3, 3)
+    aggregates = """
+        count(distinct s.product) as products,
+        sum(distinct s.qty) filter (where s.fiscal_year = 2024) as units
+    """
+    frame = """
+        partition by {gid} order by region nulls first, dept nulls first
+        range between unbounded preceding and current row
+    """
+    reference = f"""
+        select region, dept, gid, products, units,
+               sum(products) over ({frame.format(gid='gid')}),
+               sum(units) over (partition by gid)
+        from ({_ordinary_groups(masks, aggregates)}) g
+        order by 3, 1, 2
+    """
+    _assert_rows(
+        act, 'Window frames contain every copy of each grouped row',
+        f"""
+        select region, dept, grouping_id(region, dept), {aggregates},
+               sum(count(distinct product)) over ({frame.format(gid='grouping_id(region, dept)')}),
+               sum(sum(distinct qty) filter (where fiscal_year = 2024))
+                   over (partition by grouping_id(region, dept))
+        from gs_sales s
+        group by all grouping sets ((region, dept), (region), (region), (dept), (), ())
+        order by 3, 1, 2
+        """,
+        _fetch_rows(act, reference),
     )
