@@ -31,10 +31,13 @@ DESCRIPTION:
   index order, large groups and correlated subqueries in nested sort expressions.
   Additional checks cover nested grouping scopes, forced plans, duplicate masks,
   floating-point subtotals and custom aggregate cleanup after errors.
+  Output metadata checks distinguish field names from aliases for computed
+  grouping keys and shared GROUPING and GROUPING_ID expressions.
 NOTES:
-  Checked on Firebird 6.0.0.2627 (d9bac32466), Windows x64 Release, SuperServer.
+  Checked on Firebird 6.0.0.2627 (9758b81ed8), Windows x64 Release, SuperServer.
 """
 
+import re
 from collections import Counter
 from decimal import Decimal
 from itertools import combinations, cycle, islice
@@ -3733,3 +3736,88 @@ def test_101_window_over_repeated_distinct_subtotals(act: Action):
         """,
         _fetch_rows(act, reference),
     )
+
+
+def _output_names(act: Action, sql: str):
+    # Cursor.description exposes only the display name. SQLDA reports both
+    # the original field name and the alias, even when one of them is empty.
+    act.isql(input=f'set sqlda_display on;\nset planonly on;\n{sql};')
+    return [
+        (name.strip(), alias.strip())
+        for name, alias in re.findall(r'^\s*:\s*name:(.*?)alias:(.*)$', act.stdout, re.MULTILINE)
+    ]
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('group_by', [
+    'rollup({keys})',
+    'cube({keys})',
+    'grouping sets (({keys}), ())',
+], ids=['rollup', 'cube', 'grouping-sets'])
+def test_102_grouping_key_output_names(act: Action, group_by: str):
+    keys = """
+        amount + 0, mod(qty, 2), abs(amount), cast(qty as bigint),
+        coalesce(dept, 'unknown'), case when amount >= 40 then 1 else 0 end
+    """
+    # The same key can also be projected under a different, quoted alias.
+    sql = f"""
+        select {keys}, amount + 0 as "Gross amount", mod(qty, 2) as parity, sum(amount) as total
+        from gs_sales
+        group by {group_by.format(keys=keys)}
+    """
+    assert _output_names(act, sql) == [
+        ('ADD', 'ADD'), ('MOD', 'MOD'), ('ABS', 'ABS'), ('CAST', 'CAST'),
+        ('COALESCE', 'COALESCE'), ('CASE', 'CASE'),
+        ('ADD', 'Gross amount'), ('MOD', 'PARITY'), ('SUM', 'TOTAL'),
+    ]
+
+
+@pytest.mark.version('>=6.0')
+@pytest.mark.parametrize('first, second', [
+    ('GROUPING', 'GROUPING_ID'),
+    ('GROUPING_ID', 'GROUPING'),
+])
+@pytest.mark.parametrize('window', [False, True], ids=['plain', 'window'])
+def test_103_shared_grouping_output_names(act: Action, first: str, second: str, window: bool):
+    # Identical arguments allow a shared calculation. Each occurrence must
+    # retain its own function name, including through a window mapping.
+    extra = ', row_number() over (order by sum(amount)) as rn' if window else ''
+    sql = f"""
+        select {first}(region), {second}(region),
+               {first}(region, dept) as m1, {second}(region, dept) as m2 {extra}
+        from gs_sales
+        group by rollup(region, dept)
+    """
+    expected = [(first, first), (second, second), (first, 'M1'), (second, 'M2')]
+    if window:
+        expected.append(('ROW_NUMBER', 'RN'))
+    assert _output_names(act, sql) == expected
+
+
+@pytest.mark.version('>=6.0')
+def test_104_grouping_output_names_in_union(act: Action):
+    # The first branch supplies the output names, including the names under aliases.
+    sql = """
+        select amount + 0, mod(qty, 2) as bucket, grouping(amount + 0) as g, grouping_id(amount + 0)
+        from gs_sales group by rollup(1, 2)
+        union all
+        select amount + 0 as x, mod(qty, 2) as y, grouping_id(amount + 0), grouping(amount + 0)
+        from gs_sales group by cube(1, 2)
+    """
+    assert _output_names(act, sql) == [
+        ('ADD', 'ADD'), ('MOD', 'BUCKET'), ('GROUPING', 'G'), ('GROUPING_ID', 'GROUPING_ID'),
+    ]
+
+
+@pytest.mark.version('>=6.0')
+def test_105_grouping_output_names_in_cte(act: Action):
+    sql = """
+        with grouped as (
+            select mod(qty, 2) as bucket, grouping_id(mod(qty, 2)) as mask, grouping(mod(qty, 2)) as g
+            from gs_sales group by grouping sets ((bucket), ())
+        )
+        select distinct bucket, mask as "Group mask", g from grouped
+    """
+    assert _output_names(act, sql) == [
+        ('MOD', 'BUCKET'), ('GROUPING_ID', 'Group mask'), ('GROUPING', 'G'),
+    ]
