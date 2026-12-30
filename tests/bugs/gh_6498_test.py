@@ -8,10 +8,10 @@ DESCRIPTION:
 NOTES:
     [29.12.2026] pzotov
     Query from this test started compile w/o errors since:
-        6x: 05.11.2026  61cce64a4a "Attempt to fix #8012: SELECT crashes the server" / 93846a2926 "Merge commit from fork" + 77d81859c2 "Postfix for #8012" (BoolNodes.h: predicates EXISTS / IN / ALL / SINGULAR)
-        5x: 361e0024d9 + postfix 208ec7957b // 05.11.2026
-        4x: 09fad7a3d2 "Backported fix for #8012" // 07.12.2026
-        3x: 8a93794956 "Backported fix for #8012" // 07.12.2026
+        6x: 05.11.2026  61cce64a4a "Attempt to fix #8012: SELECT crashes the server" / 93846a2926 "Merge commit from fork" + 77d81859c2 "Postfix for #8012" (BoolNodes.h: predicates EXISTS / IN / ALL / SINGULAR)
+        5x: 361e0024d9 + postfix 208ec7957b // 05.11.2026
+        4x: 09fad7a3d2 "Backported fix for #8012" // 07.12.2026
+        3x: 8a93794956 "Backported fix for #8012" // 07.12.2026
     Checked on 6.0.0.2627-c22c04e; 5.0.5.2087-a43c5c4; 4.0.9.3400-1a43289; 3.0.15.33940-33ddb0c.
 """
 
