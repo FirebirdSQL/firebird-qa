@@ -15,8 +15,8 @@ NOTES:
     [30.12.2026] andrevanzuydam
     Generated with Claude Code
     Confirmed bug on 6.0.0.2575-b84db08316 (a debug build crashes on the second execution of the failed ALTER TABLE).
-    The failing ALTER TABLE also fails this way on 5.0.4 and 3.0.14; the test is marked for 6.0, where the fix is.
-    Checked on 6.0.0.2636-984b9b5.
+    The failing ALTER TABLE also fails this way on 5.0.4.
+    Checked on 6.0.0.2636-28b1e94; 5.0.6.2090-ea2000c
 """
 
 import pytest
@@ -50,7 +50,7 @@ def run_prepared(con, sql, before = None, times = 3):
 
 
 @pytest.mark.ai
-@pytest.mark.version('>=6.0')
+@pytest.mark.version('>=5.0.6')
 def test_1(act: Action, capsys):
     with act.db.connect() as con:
         con.execute_immediate('create table t1 (a int, b varchar(1))')
