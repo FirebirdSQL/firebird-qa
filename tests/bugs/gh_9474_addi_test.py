@@ -23,7 +23,7 @@ NOTES:
     FIX_COMMIT: https://github.com/FirebirdSQL/firebird/commit/28b1e94b370e82de506fb008650db5fbc7378012
     Confirmed bug on 6.0.0.2627-c22c04e second execution the prepared ALTER raised 'Invalid command / Table ... does not exist'
     and the rename was not applied; third prepared execution of the view raised 'column "A" does not exist in ...'.
-    Checked on 6.0.0.2636-984b9b5: the second ALTER execution succeeds and renames the column, and all view executions succeed.
+    Checked on 6.0.0.2636-28b1e94; 5.0.6.2090-ea2000c: the 2nd ALTER succeeds and renames the column, all view executions OK.
 """
 
 import pytest
@@ -34,7 +34,7 @@ db = db_factory()
 act = python_act('db')
 
 
-@pytest.mark.version('>=6.0.0')
+@pytest.mark.version('>=5.0.6')
 @pytest.mark.ai
 def test_1(act: Action):
 
