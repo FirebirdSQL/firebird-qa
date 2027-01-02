@@ -32,7 +32,7 @@ from firebird.qa import *
 db = db_factory()
 act = python_act('db')
 
-#@pytest.mark.version('>=6.0.0')
+@pytest.mark.version('>=4.0.9')
 @pytest.mark.ai
 def test_1(act: Action):
 
